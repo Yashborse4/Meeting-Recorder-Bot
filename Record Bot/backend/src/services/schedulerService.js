@@ -177,7 +177,7 @@ async function startManualSession(link, durationMinutes = 60, name = 'Manual Rec
       };
 
       // Recording strictly starts only AFTER host admits the bot into class
-      await bot.startRecording(durationMinutes, onAutoLeave, onUnexpectedDisconnect);
+      await bot.startRecording(durationMinutes, onAutoLeave, onUnexpectedDisconnect, onStatusUpdate);
 
       activeRecordingState.joinedAt = Date.now();
       activeRecordingState.status = 'Recording live';
@@ -203,10 +203,23 @@ async function startManualSession(link, durationMinutes = 60, name = 'Manual Rec
       }
       activeBotInstance = null;
 
-      if (attempt < maxRetries) {
-        activeRecordingState.status = `Attempt ${attempt}/${maxRetries} failed. Retrying rejoin in ${retryDelaySec}s...`;
+      const errCode = String(err?.code || '');
+      const errMsg = String(err?.message || 'Unknown error');
+      const nonRetryableCodes = new Set(['AUTH_REQUIRED', 'DENIED', 'INVALID_MEETING', 'LOBBY_TIMEOUT', 'PROFILE_LOCKED']);
+      const isNonRetryable =
+        nonRetryableCodes.has(errCode) ||
+        /requires signing in|denied request|invalid.*meeting link|timed out waiting .* for host|currently in use/i.test(errMsg);
+
+      if (attempt < maxRetries && !isNonRetryable) {
+        const shortErr = errMsg.slice(0, 80);
+        activeRecordingState.status = `Attempt ${attempt}/${maxRetries} failed (${shortErr}). Retrying rejoin in ${retryDelaySec}s...`;
         console.log(`[SchedulerService] Waiting ${retryDelaySec}s before attempt ${attempt + 1}/${maxRetries}...`);
         await new Promise((r) => setTimeout(r, retryDelaySec * 1000));
+      } else if (isNonRetryable) {
+        activeRecordingState.status = errMsg;
+        activeBotInstance = null;
+        activeRecordingState = null;
+        throw err;
       }
     }
   }
@@ -265,7 +278,8 @@ async function handleMidSessionRejoin(link, durationMinutes, name) {
       await bot.startRecording(
         remainingMinutes,
         async () => { await stopActiveSession().catch(() => {}); },
-        () => { handleMidSessionRejoin(link, remainingMinutes, name); }
+        () => { handleMidSessionRejoin(link, remainingMinutes, name); },
+        onStatusUpdate
       );
 
       activeRecordingState.joinedAt = Date.now();
@@ -280,7 +294,8 @@ async function handleMidSessionRejoin(link, durationMinutes, name) {
         activeBotInstance = null;
       }
       if (retry < maxRetries) {
-        activeRecordingState.status = `Rejoin attempt ${retry}/${maxRetries} failed. Retrying in ${retryDelaySec}s...`;
+        const shortErr = String(e?.message || 'Unknown error').slice(0, 80);
+        activeRecordingState.status = `Rejoin attempt ${retry}/${maxRetries} failed (${shortErr}). Retrying in ${retryDelaySec}s...`;
         await new Promise((r) => setTimeout(r, retryDelaySec * 1000));
       }
     }
@@ -361,6 +376,7 @@ async function checkAndTriggerSchedule() {
         console.log('\n========================================================================');
         console.log(`[SchedulerService] ⏰ TIME FOR CLASS: "${item.name}" (${displayTime})!`);
         console.log(`[SchedulerService] Link: ${item.link}`);
+        const settings = getSettings();
         const autoLeaveConfig = getAutoLeaveForClass(item, settings.autoLeave);
         console.log(`[SchedulerService] Allowed Window: ${item.formattedDuration || (item.duration || 60) + ' minutes'}`);
         console.log(`[SchedulerService] Auto-Leave Rule: ${item.leaveRuleText || 'Default'}`);
@@ -399,8 +415,13 @@ function stopSchedulerDaemon() {
   console.log('[SchedulerService] Timetable daemon paused.');
 }
 
+function getActiveBot() {
+  return activeBotInstance;
+}
+
 module.exports = {
   getStatus,
+  getActiveBot,
   startManualSession,
   stopActiveSession,
   startSchedulerDaemon,
