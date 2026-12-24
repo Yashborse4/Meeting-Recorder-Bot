@@ -15,28 +15,35 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { getDiskHealth, findPendingWebmFiles, hasValidHevcOutput, verifyConvertedVideo } = require('../src/services/postProcessService');
+const { listRecordings, deleteRecordingFile } = require('../src/models/recordingModel');
 
 describe('platformAdapter', () => {
-  it('detects Google Meet, Teams, Zoom, and Webex', () => {
+  it('detects Google Meet, Google Classroom, Teams, Zoom, and Webex', () => {
     assert.equal(detectPlatform('https://meet.google.com/abc-defg-hij').id, 'google_meet');
+    assert.equal(detectPlatform('https://classroom.google.com/c/MTIzNDU2Nzg5').id, 'google_classroom');
     assert.equal(detectPlatform('https://teams.microsoft.com/l/meetup-join/123').id, 'microsoft_teams');
     assert.equal(detectPlatform('https://us02web.zoom.us/j/123456789').id, 'zoom');
     assert.equal(detectPlatform('https://company.webex.com/meet/alex').id, 'webex');
     assert.equal(detectPlatform('https://example.com'), null);
     assert.equal(isSupportedMeetingUrl('https://meet.google.com/abc-defg-hij'), true);
+    assert.equal(isSupportedMeetingUrl('https://classroom.google.com/c/MTIzNDU2Nzg5'), true);
     assert.equal(isSupportedMeetingUrl('https://example.com'), false);
   });
 
-  it('normalizes Zoom /j/ links to web client /wc/join/', () => {
+  it('normalizes Zoom /j/ and /wc/<id>/join links to web client /wc/join/', () => {
     assert.equal(
       normalizeMeetingUrl('https://us02web.zoom.us/j/987654321?pwd=abc'),
+      'https://us02web.zoom.us/wc/join/987654321?pwd=abc'
+    );
+    assert.equal(
+      normalizeMeetingUrl('https://us02web.zoom.us/wc/987654321/join?pwd=abc'),
       'https://us02web.zoom.us/wc/join/987654321?pwd=abc'
     );
   });
 
   it('extracts meeting URLs from free text', () => {
-    const urls = extractMeetingUrls('Join here: https://meet.google.com/abc-defg-hij or https://teams.microsoft.com/l/meetup-join/xyz.');
-    assert.equal(urls.length, 2);
+    const urls = extractMeetingUrls('Join here: https://meet.google.com/abc-defg-hij, https://classroom.google.com/c/ABC, or https://teams.microsoft.com/l/meetup-join/xyz.');
+    assert.equal(urls.length, 3);
   });
 });
 
@@ -144,6 +151,25 @@ describe('postProcessService', () => {
       assert.equal(verifyConvertedVideo(inPath, missingOut).ok, false);
       assert.equal(verifyConvertedVideo(inPath, emptyOut).ok, false);
       assert.equal(verifyConvertedVideo(inPath, corruptOut).ok, false);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('recordingModel', () => {
+  it('excludes .part.mp4 temp files and directories, and rejects traversal deletes', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meetrec-recmodel-'));
+    try {
+      fs.writeFileSync(path.join(tmpDir, 'lecture.hevc.mp4'), 'video');
+      fs.writeFileSync(path.join(tmpDir, 'lecture.hevc.mp4.part.mp4'), 'partial');
+      fs.mkdirSync(path.join(tmpDir, 'subfolder'));
+
+      const files = listRecordings(tmpDir).map((f) => f.filename);
+      assert.deepEqual(files, ['lecture.hevc.mp4']);
+
+      assert.throws(() => deleteRecordingFile('..', tmpDir), /Invalid filename/);
+      assert.throws(() => deleteRecordingFile('', tmpDir), /Invalid filename/);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
