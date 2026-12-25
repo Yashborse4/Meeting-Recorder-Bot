@@ -1,176 +1,233 @@
 /**
  * backend/src/models/startupModel.js
- * Model managing Windows Startup integration (auto-run on PC boot using standard Windows .lnk shortcuts)
+ * Manages Windows auto-start using the standard per-user registry key:
+ *   HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+ * Avoids PowerShell COM / WScript.Shell / VBS / hidden Startup .lnk patterns
+ * that trigger antivirus behavioral heuristics (e.g. Bitdefender ATD).
  */
 
 const fs = require('fs');
-const path = require('path');
 const os = require('os');
-const { execSync } = require('child_process');
+const path = require('path');
+const { execFileSync } = require('child_process');
 const config = require('../config');
 
-const STARTUP_SHORTCUT_NAME = 'Google Meet Recorder.lnk';
+const RUN_KEY_PATH = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const RUN_VALUE_NAME = 'MeetRecordPro';
+const LEGACY_STARTUP_LNK = 'Google Meet Recorder.lnk';
 const LEGACY_VBS_NAME = 'GoogleMeetRecorder.vbs';
+const MAC_LAUNCH_AGENT_LABEL = 'com.meetrecordpro.agent';
 
-/**
- * Resolves the path to the Windows Startup folder
- * @returns {string|null}
- */
+function getMacLaunchAgentPath() {
+  return path.join(os.homedir(), 'Library', 'LaunchAgents', `${MAC_LAUNCH_AGENT_LABEL}.plist`);
+}
+
+function getLinuxAutostartPath() {
+  const xdgConfig = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+  return path.join(xdgConfig, 'autostart', 'meetrecordpro.desktop');
+}
+
 function getStartupFolder() {
-  const isWindows = process.platform === 'win32';
-  const isWsl = process.platform === 'linux' && os.release().toLowerCase().includes('microsoft');
-
-  if (isWindows && process.env.APPDATA) {
+  if (process.platform === 'win32' && process.env.APPDATA) {
     const dir = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
     if (fs.existsSync(dir)) return dir;
   }
-
-  // Support WSL environments
-  if (isWsl) {
-    const candidates = [
-      process.env.APPDATA ? path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup') : null,
-    ].filter(Boolean);
-
-    for (const c of candidates) {
-      if (fs.existsSync(c)) return c;
-    }
-
-    try {
-      const usersDir = '/mnt/c/Users';
-      if (fs.existsSync(usersDir)) {
-        const users = fs.readdirSync(usersDir);
-        for (const u of users) {
-          if (u === 'Public' || u === 'Default' || u === 'All Users') continue;
-          const testPath = path.join(usersDir, u, 'AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup');
-          if (fs.existsSync(testPath)) return testPath;
-        }
-      }
-    } catch {}
-  }
-
   return null;
 }
 
-/**
- * Returns full path to the startup shortcut (.lnk)
- * @returns {string|null}
- */
 function getStartupShortcutPath() {
+  if (process.platform === 'darwin') return getMacLaunchAgentPath();
+  if (process.platform === 'linux') return getLinuxAutostartPath();
   const folder = getStartupFolder();
-  if (!folder) return null;
-  return path.join(folder, STARTUP_SHORTCUT_NAME);
+  return folder ? path.join(folder, LEGACY_STARTUP_LNK) : null;
 }
 
-/**
- * Checks if auto-run on Windows startup is currently active
- * @returns {boolean}
- */
-function isStartupEnabled() {
+function cleanupLegacyStartupFiles() {
   const folder = getStartupFolder();
-  if (!folder) return false;
-
-  const shortcutPath = path.join(folder, STARTUP_SHORTCUT_NAME);
-  const legacyVbsPath = path.join(folder, LEGACY_VBS_NAME);
-
-  return fs.existsSync(shortcutPath) || fs.existsSync(legacyVbsPath);
-}
-
-/**
- * Generates a standard Windows .lnk Shortcut to launch the bot minimized on PC boot.
- * Standard .lnk shortcuts are native Windows shell objects and are never flagged by antivirus.
- * @param {string} [customProjDir]
- * @returns {object} Status result
- */
-function enableStartup(customProjDir = null) {
-  const folder = getStartupFolder();
-  if (!folder) {
-    throw new Error('Windows Startup folder could not be detected on this system.');
-  }
-
-  // Clean up any legacy .vbs that might trigger antivirus
-  const legacyVbsPath = path.join(folder, LEGACY_VBS_NAME);
-  if (fs.existsSync(legacyVbsPath)) {
-    try { fs.unlinkSync(legacyVbsPath); } catch {}
-  }
-
-  const shortcutPath = path.join(folder, STARTUP_SHORTCUT_NAME);
-
-  // Determine Windows absolute directory path
-  let winProjDir = customProjDir;
-  if (!winProjDir) {
-    const projDir = config.EXTENSION_ROOT; // e.g. E:\Recording Bot\Record Bot
-    const wslMatch = projDir.match(/^\/mnt\/([a-zA-Z])\/(.*)/);
-    if (wslMatch) {
-      const drive = wslMatch[1].toUpperCase();
-      const rest = wslMatch[2].replace(/\//g, '\\');
-      winProjDir = `${drive}:\\${rest}`;
-    } else {
-      winProjDir = projDir.replace(/\//g, '\\');
+  if (!folder) return;
+  for (const name of [LEGACY_STARTUP_LNK, LEGACY_VBS_NAME]) {
+    const fullPath = path.join(folder, name);
+    if (fs.existsSync(fullPath)) {
+      try { fs.unlinkSync(fullPath); } catch {}
     }
   }
+}
 
-  const rootExe = path.join(path.dirname(winProjDir), 'Google Meet Recorder.exe');
-  const projExe = path.join(winProjDir, 'Google Meet Recorder.exe');
+function queryRunKeyValue() {
+  if (process.platform !== 'win32') return null;
+  try {
+    const out = execFileSync('reg.exe', ['query', RUN_KEY_PATH, '/v', RUN_VALUE_NAME], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    return out && out.includes(RUN_VALUE_NAME) ? out.trim() : null;
+  } catch {
+    return null;
+  }
+}
 
-  let targetPath = path.join(winProjDir, 'START.bat');
-  let workDir = winProjDir;
-  let args = '';
+function isStartupEnabled() {
+  if (process.platform === 'darwin') {
+    return fs.existsSync(getMacLaunchAgentPath());
+  }
+  if (process.platform === 'linux') {
+    return fs.existsSync(getLinuxAutostartPath());
+  }
+  if (queryRunKeyValue()) return true;
+  const folder = getStartupFolder();
+  if (!folder) return false;
+  return (
+    fs.existsSync(path.join(folder, LEGACY_STARTUP_LNK)) ||
+    fs.existsSync(path.join(folder, LEGACY_VBS_NAME))
+  );
+}
 
-  if (fs.existsSync(rootExe)) {
-    targetPath = rootExe;
-    workDir = path.dirname(winProjDir);
-    args = '--startup';
-  } else if (fs.existsSync(projExe)) {
-    targetPath = projExe;
-    workDir = winProjDir;
-    args = '--startup';
+function resolveWindowsExecutable(customProjDir = null) {
+  let winProjDir = customProjDir || config.EXTENSION_ROOT.replace(/\//g, '\\');
+  const candidates = [
+    { exe: path.join(path.dirname(winProjDir), 'MeetRecordPro.exe'), dir: path.dirname(winProjDir) },
+    { exe: path.join(winProjDir, 'MeetRecordPro.exe'), dir: winProjDir },
+    { exe: path.join(path.dirname(winProjDir), 'Google Meet Recorder.exe'), dir: path.dirname(winProjDir) },
+    { exe: path.join(winProjDir, 'Google Meet Recorder.exe'), dir: winProjDir },
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c.exe)) {
+      return { command: `"${c.exe}" --startup`, projectDir: c.dir };
+    }
+  }
+  const serverJs = path.join(winProjDir, 'backend', 'src', 'server.js');
+  return { command: `"${process.execPath}" "${serverJs}" --startup`, projectDir: winProjDir };
+}
+
+function escapeXml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function enableStartup(customProjDir = null) {
+  if (process.platform === 'darwin') {
+    const plistPath = getMacLaunchAgentPath();
+    const serverJs = path.join(customProjDir || config.EXTENSION_ROOT, 'backend', 'src', 'server.js');
+    fs.mkdirSync(path.dirname(plistPath), { recursive: true });
+    const plist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>${MAC_LAUNCH_AGENT_LABEL}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${escapeXml(process.execPath)}</string>
+    <string>${escapeXml(serverJs)}</string>
+    <string>--startup</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <false/>
+</dict>
+</plist>
+`;
+    fs.writeFileSync(plistPath, plist, 'utf-8');
+    try {
+      execFileSync('launchctl', ['load', '-w', plistPath], { stdio: 'ignore' });
+    } catch {}
+    return {
+      enabled: true,
+      launchAgentPath: plistPath,
+      command: `"${process.execPath}" "${serverJs}" --startup`,
+      message: 'MeetRecord Pro is now set to start automatically on macOS login.',
+    };
   }
 
-  // Create standard .lnk shortcut via PowerShell COM object (Run style 7 = Minimized)
-  const psCommand = [
-    `$ws = New-Object -ComObject WScript.Shell;`,
-    `$s = $ws.CreateShortcut('${shortcutPath.replace(/'/g, "''")}');`,
-    `$s.TargetPath = '${targetPath.replace(/'/g, "''")}';`,
-    args ? `$s.Arguments = '${args}';` : '',
-    `$s.WorkingDirectory = '${workDir.replace(/'/g, "''")}';`,
-    `$s.WindowStyle = 7;`,
-    `$s.Save();`,
-  ].filter(Boolean).join(' ');
+  if (process.platform === 'linux') {
+    const desktopPath = getLinuxAutostartPath();
+    const serverJs = path.join(customProjDir || config.EXTENSION_ROOT, 'backend', 'src', 'server.js');
+    fs.mkdirSync(path.dirname(desktopPath), { recursive: true });
+    const desktopEntry = `[Desktop Entry]
+Type=Application
+Name=MeetRecord Pro
+Comment=Automated Meeting Recording Bot
+Exec="${process.execPath}" "${serverJs}" --startup
+Terminal=false
+X-GNOME-Autostart-enabled=true
+`;
+    fs.writeFileSync(desktopPath, desktopEntry, 'utf-8');
+    return {
+      enabled: true,
+      desktopFilePath: desktopPath,
+      command: `"${process.execPath}" "${serverJs}" --startup`,
+      message: 'MeetRecord Pro is now set to start automatically on Linux login.',
+    };
+  }
 
-  execSync(`powershell -NoProfile -Command "${psCommand}"`, { stdio: 'ignore' });
+  cleanupLegacyStartupFiles();
+
+  const { command, projectDir } = resolveWindowsExecutable(customProjDir);
+  execFileSync(
+    'reg.exe',
+    ['add', RUN_KEY_PATH, '/v', RUN_VALUE_NAME, '/t', 'REG_SZ', '/d', command, '/f'],
+    { stdio: 'ignore', windowsHide: true }
+  );
 
   return {
     enabled: true,
-    path: shortcutPath,
-    projectDir: workDir,
-    message: 'Google Meet Recorder is now set to start automatically on Windows boot.',
+    registryKey: `${RUN_KEY_PATH}\\${RUN_VALUE_NAME}`,
+    command,
+    projectDir,
+    message: 'MeetRecord Pro is now set to start automatically with Windows.',
   };
 }
 
-/**
- * Removes the startup shortcut from the Windows Startup folder
- * @returns {object}
- */
 function disableStartup() {
-  const folder = getStartupFolder();
-  if (folder) {
-    const shortcutPath = path.join(folder, STARTUP_SHORTCUT_NAME);
-    if (fs.existsSync(shortcutPath)) {
-      try { fs.unlinkSync(shortcutPath); } catch {}
+  if (process.platform === 'darwin') {
+    const plistPath = getMacLaunchAgentPath();
+    if (fs.existsSync(plistPath)) {
+      try {
+        execFileSync('launchctl', ['unload', '-w', plistPath], { stdio: 'ignore' });
+      } catch {}
+      try { fs.unlinkSync(plistPath); } catch {}
     }
-    const legacyVbsPath = path.join(folder, LEGACY_VBS_NAME);
-    if (fs.existsSync(legacyVbsPath)) {
-      try { fs.unlinkSync(legacyVbsPath); } catch {}
-    }
+    return {
+      enabled: false,
+      message: 'MeetRecord Pro was removed from macOS login items.',
+    };
   }
+
+  if (process.platform === 'linux') {
+    const desktopPath = getLinuxAutostartPath();
+    if (fs.existsSync(desktopPath)) {
+      try { fs.unlinkSync(desktopPath); } catch {}
+    }
+    return {
+      enabled: false,
+      message: 'MeetRecord Pro was removed from Linux autostart.',
+    };
+  }
+
+  if (process.platform === 'win32') {
+    try {
+      execFileSync('reg.exe', ['delete', RUN_KEY_PATH, '/v', RUN_VALUE_NAME, '/f'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    } catch {}
+  }
+  cleanupLegacyStartupFiles();
 
   return {
     enabled: false,
-    message: 'Google Meet Recorder was removed from Windows Startup.',
+    message: 'MeetRecord Pro was removed from Windows startup.',
   };
 }
 
 module.exports = {
+  RUN_KEY_PATH,
+  RUN_VALUE_NAME,
   getStartupFolder,
   getStartupShortcutPath,
   isStartupEnabled,

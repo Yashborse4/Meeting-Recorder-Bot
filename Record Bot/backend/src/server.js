@@ -3,12 +3,18 @@
  * Application entry point for the Web Dashboard and background timetable daemon
  */
 
+const { initFileLogger } = require('./utils/logger');
+const { logDir } = initFileLogger('server');
+
 const app = require('./app');
+const config = require('./config');
 const schedulerService = require('./services/schedulerService');
+const { scanAndQueuePendingDirs } = require('./services/postProcessService');
 const { getSettings } = require('./models/settingsModel');
 const { openInDefaultBrowser } = require('./utils/browserLauncher');
 
 const PORT = process.env.PORT || 3000;
+console.log(`[Server] Log directory: ${logDir}`);
 
 // Start background timetable monitoring daemon
 schedulerService.startSchedulerDaemon();
@@ -28,6 +34,19 @@ const server = app.listen(PORT, '0.0.0.0', () => {
         openInDefaultBrowser(`http://localhost:${PORT}`);
       }, 750);
     }
+    if (settings.autoCompressHevc) {
+      setTimeout(() => {
+        try {
+          const dirs = [
+            config.getDownloadDir(),
+            ...(Array.isArray(settings.watchDirs) ? settings.watchDirs : []),
+          ];
+          scanAndQueuePendingDirs(dirs);
+        } catch (err) {
+          console.warn('[Server] Startup WebM compression scan failed:', err.message);
+        }
+      }, 3000);
+    }
   } catch {}
 });
 
@@ -36,7 +55,7 @@ server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error(`\n[Server Warning] Port ${PORT} is already in use by another running instance.`);
     console.log(`[Server] Access the dashboard at: http://localhost:${PORT}`);
-    console.log('[Server] Or run STOP_RECORDER.bat if you need to restart the server.\n');
+    console.log('[Server] Or run scripts\\STOP.bat if you need to restart the server.\n');
   } else {
     console.error('\n[Server ERROR]', err.message);
   }

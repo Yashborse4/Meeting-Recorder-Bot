@@ -20,6 +20,7 @@ async function checkMeetingState(page, platform) {
     name: platform?.name || 'meeting',
     leaveSelectors: platform?.selectors?.leaveButtons || [],
     joinSelectors: platform?.selectors?.joinButtons || [],
+    moreOptionsSelectors: platform?.selectors?.moreOptionsButtons || [],
     nameSelectors: platform?.selectors?.nameInputs || [],
     lobbyPhrases: platform?.lobbyPhrases || [],
     waitingToStartPhrases: platform?.waitingToStartPhrases || [],
@@ -34,6 +35,7 @@ async function checkMeetingState(page, platform) {
         name: pName,
         leaveSelectors: extraLeaveSelectors,
         joinSelectors: extraJoinSelectors,
+        moreOptionsSelectors: extraMoreOptionsSelectors,
         nameSelectors: extraNameSelectors,
         lobbyPhrases: extraLobbyPhrases,
         waitingToStartPhrases: extraWaitingToStartPhrases,
@@ -91,6 +93,21 @@ async function checkMeetingState(page, platform) {
         return { state: 'ERROR', message: 'Invalid or inaccessible meeting link' };
       }
 
+      // 2b. Left meeting / returned to Meet home screen
+      const pathname = window.location.pathname || '';
+      const isMeetHome =
+        hostname.includes('meet.google.com') &&
+        /^\/(home|landing)\/?$/i.test(pathname);
+      if (
+        isMeetHome ||
+        textLower.includes('you left the meeting') ||
+        textLower.includes("you've left the meeting") ||
+        textLower.includes('you’ve left the meeting') ||
+        textLower.includes('returning to home screen')
+      ) {
+        return { state: 'ENDED', message: 'Left the meeting or returned to home screen' };
+      }
+
       // 3. Inside the live meeting room
       const leaveSelectors = [
         ...extraLeaveSelectors,
@@ -109,12 +126,18 @@ async function checkMeetingState(page, platform) {
           'button[aria-label*="chat with everyone" i], button[aria-label*="in-call messages" i]'
         )
       ).some(isVisible);
+      const moreOptionsSel = [
+        ...extraMoreOptionsSelectors,
+        'button[data-promo-anchor-id="aGHX8e"]',
+        'button[aria-label*="more options" i]',
+      ].join(', ');
+      const hasMoreOptionsBtn = Array.from(document.querySelectorAll(moreOptionsSel)).some(isVisible);
       const hasCallControls = !!document.querySelector(
-        '[data-unhovered-bottom-bar], div[role="region"][aria-label*="call controls" i], div[role="region"][aria-label*="meeting controls" i]'
+        '[data-unhovered-bottom-bar], [data-should-confirm-hangup], div[role="region"][aria-label*="call controls" i], div[role="region"][aria-label*="meeting controls" i]'
       );
       const participantTiles = document.querySelectorAll('[data-participant-id], [data-requested-participant-id]');
 
-      if (hasLeaveBtn || (hasCallControls && (hasPeopleBtn || hasChatBtn || participantTiles.length > 0))) {
+      if (hasLeaveBtn || (hasCallControls && (hasPeopleBtn || hasChatBtn || hasMoreOptionsBtn || participantTiles.length > 0))) {
         return { state: 'IN_MEETING', message: `Inside ${pName} meeting room` };
       }
 

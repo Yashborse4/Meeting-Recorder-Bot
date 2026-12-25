@@ -4,6 +4,7 @@
  */
 
 const timetableModel = require('../models/timetableModel');
+const schedulerService = require('../services/schedulerService');
 
 /**
  * Returns the entire weekly timetable list
@@ -23,6 +24,7 @@ function getTimetable(req, res) {
 function createOrUpdateClass(req, res) {
   try {
     const entry = timetableModel.addOrUpdateClass(req.body);
+    schedulerService.wakeScheduler();
     res.json({
       ok: true,
       class: entry,
@@ -42,6 +44,7 @@ function toggleClass(req, res) {
     if (!updated) {
       return res.status(404).json({ ok: false, error: 'Class not found' });
     }
+    schedulerService.wakeScheduler();
     res.json({
       ok: true,
       class: updated,
@@ -58,6 +61,7 @@ function toggleClass(req, res) {
 function deleteClass(req, res) {
   try {
     const updated = timetableModel.deleteClass(req.params.id);
+    schedulerService.wakeScheduler();
     res.json({ ok: true, timetable: updated });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

@@ -16,6 +16,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { getDiskHealth, findPendingWebmFiles, hasValidHevcOutput, verifyConvertedVideo } = require('../src/services/postProcessService');
 const { listRecordings, deleteRecordingFile } = require('../src/models/recordingModel');
+const { sanitizeFilenameBase, buildRecordingBaseName, renameSessionFiles } = require('../src/services/storageService');
 
 describe('platformAdapter', () => {
   it('detects Google Meet, Google Classroom, Teams, Zoom, and Webex', () => {
@@ -151,6 +152,33 @@ describe('postProcessService', () => {
       assert.equal(verifyConvertedVideo(inPath, missingOut).ok, false);
       assert.equal(verifyConvertedVideo(inPath, emptyOut).ok, false);
       assert.equal(verifyConvertedVideo(inPath, corruptOut).ok, false);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('storageService naming', () => {
+  it('sanitizes illegal chars, strips Bot suffix, and guards reserved Windows names', () => {
+    assert.equal(sanitizeFilenameBase('Engineering: Math/2* Bot'), 'Engineering Math 2');
+    assert.equal(sanitizeFilenameBase('CON'), 'Class Recording');
+    assert.equal(sanitizeFilenameBase('...   ...'), 'Class Recording');
+  });
+
+  it('formats class + IST date and Part suffix, and avoids collisions on rename', () => {
+    const fixedDate = new Date('2026-12-24T12:00:00Z');
+    assert.equal(buildRecordingBaseName('DBMS Lecture Bot', fixedDate, 1), 'DBMS Lecture - 2026-12-24');
+    assert.equal(buildRecordingBaseName('DBMS Lecture', fixedDate, 2), 'DBMS Lecture - 2026-12-24 (Part 2)');
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meetrec-rename-'));
+    try {
+      const existing = path.join(tmpDir, 'DBMS Lecture - 2026-12-24.webm');
+      const raw = path.join(tmpDir, 'GoogleMeet-Recording-123.webm');
+      fs.writeFileSync(existing, 'old');
+      fs.writeFileSync(raw, 'new');
+
+      const out = renameSessionFiles(tmpDir, { videos: [raw], transcripts: [], subtitles: [], attendance: [] }, 'DBMS Lecture', { date: fixedDate, segment: 1 });
+      assert.equal(path.basename(out.videos[0]), 'DBMS Lecture - 2026-12-24 (2).webm');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

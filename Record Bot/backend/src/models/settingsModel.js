@@ -5,24 +5,37 @@
 
 const fs = require('fs');
 const path = require('path');
+const config = require('../config');
 
-const ROOT_DIR = path.resolve(__dirname, '../..');
-const SETTINGS_FILE = path.resolve(ROOT_DIR, 'settings.json');
+const SETTINGS_FILE = config.SETTINGS_FILE;
 
 const DEFAULT_SETTINGS = {
-  storagePath: path.resolve(ROOT_DIR, 'recordings'),
+  storagePath: config.DEFAULT_RECORDINGS_DIR,
   botName: 'Meeting Recorder Bot',
   muteMicOnJoin: true,
   turnOffCameraOnJoin: true,
   autoOpenBrowser: true,
-  browserEngine: 'testing_chrome', // 'testing_chrome' | 'system_chrome'
-  rejoinRetries: 3, // Auto retry up to 3 times to rejoin class if disconnected or join fails
+  runBrowserInBackground: true, // Keep Chrome off-screen during automated recording until "Open Window" is clicked
+  browserEngine: 'system_chrome', // 'system_chrome' | 'testing_chrome'
+  rejoinRetries: 5, // Auto retry up to 5 times to rejoin class if disconnected or join fails
   rejoinDelaySec: 10, // Wait 10 seconds between retry attempts
   autoRejoinOnDisconnect: true, // Auto retry rejoins if call drops unexpectedly
   maxLobbyWaitMin: 15, // Wait up to 15 minutes for host to let bot into class
+  richColor: false, // Opt-in higher bitrate for richer colors & gradients
+  autoCompressHevc: true, // Auto-transcode WebM recordings to compact H.265 MP4 when ffmpeg is installed
+  deleteSourceAfterCompress: true, // Delete original .webm ONLY after ffprobe verifies the converted .hevc.mp4
+  watchDirs: [], // Extra folders (e.g. D:\Lectures, E:\Meetings) to auto-scan for uncompressed .webm files
+  webhookSecret: '',
+  retentionDays: 30,
+  ai: {
+    provider: 'auto', // 'auto' | 'gemini' | 'openai' | 'ollama' | 'extractive'
+    model: '',
+    ollamaUrl: 'http://localhost:11434',
+  },
   autoLeave: {
     enabled: true,
-    minParticipants: 2,
+    minParticipants: 3,
+    keepAliveIfParticipantsAbove: 3, // Do not leave after scheduled duration if more than 3 members remain
     gracePeriodSec: 60,
     onHostExit: true,
     maxDurationEnforced: true,
@@ -48,7 +61,7 @@ function getSettings() {
   try {
     const raw = fs.readFileSync(SETTINGS_FILE, 'utf-8');
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...DEFAULT_SETTINGS,
       ...parsed,
       autoLeave: {
@@ -56,6 +69,10 @@ function getSettings() {
         ...(parsed.autoLeave || {}),
       },
     };
+    if (!merged.storagePath || config.isInsideProgramFiles(merged.storagePath)) {
+      merged.storagePath = config.DEFAULT_RECORDINGS_DIR;
+    }
+    return merged;
   } catch (err) {
     console.error('[SettingsModel] Error reading settings.json:', err.message);
     return { ...DEFAULT_SETTINGS };
@@ -95,6 +112,10 @@ function saveSettings(newSettings) {
         ...(newSettings.autoLeave || {}),
       },
     };
+
+    if (!merged.storagePath || config.isInsideProgramFiles(merged.storagePath)) {
+      merged.storagePath = config.DEFAULT_RECORDINGS_DIR;
+    }
 
     // Ensure storage path directory exists
     if (merged.storagePath && !fs.existsSync(merged.storagePath)) {

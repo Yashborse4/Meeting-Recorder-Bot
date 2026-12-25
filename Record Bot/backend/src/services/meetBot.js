@@ -12,10 +12,10 @@
 const fs = require('fs');
 const path = require('path');
 const { createBrowser } = require('./browserService');
-const { waitForDownloads, writeSessionMetadata } = require('./storageService');
+const { waitForDownloads, renameSessionFiles, writeSessionMetadata } = require('./storageService');
 const { getSettings } = require('../models/settingsModel');
 const { detectPlatform, normalizeMeetingUrl } = require('./platformAdapter');
-const { enqueueHevcCompression } = require('./postProcessService');
+const { enqueueHevcCompression, checkRecordingAudioHealth } = require('./postProcessService');
 const config = require('../config');
 
 const {
@@ -76,7 +76,9 @@ class MeetRecorderBot {
     this.cameraOff = !!this.options.turnOffCameraOnJoin;
     this.captionsOn = false;
     this.lastFramePromise = null;
+    this.lastParticipantCount = null;
     this._lastLobbyClickAt = 0;
+    this._closingIntentionally = false;
   }
 
   /**
@@ -161,8 +163,9 @@ class MeetRecorderBot {
       }
 
       if (state === 'AUTH_REQUIRED') {
-        console.error('[MeetBot] Meeting requires account login.');
-        if (typeof onStatusUpdate === 'function') onStatusUpdate('Login required — connect account in Settings');
+        console.error('[MeetBot] Meeting requires account login — bringing browser window on-screen.');
+        await this.focusBrowserWindow().catch(() => {});
+        if (typeof onStatusUpdate === 'function') onStatusUpdate('Login required — browser opened for sign-in');
         throw createBotError(message || 'Meeting requires signing in to an account.', BOT_ERROR_CODES.AUTH_REQUIRED);
       }
 
@@ -266,12 +269,20 @@ class MeetRecorderBot {
 
     console.log(`[MeetBot] Detected platform: ${platform ? platform.name : 'Unknown'}`);
     console.log(`[MeetBot] Navigating to: ${targetUrl}`);
-    const context = this.browser.defaultBrowserContext();
-    try {
-      const origin = new URL(targetUrl).origin;
-      await context.overridePermissions(origin, ['microphone', 'camera']);
-    } catch (e) {
-      console.warn('[MeetBot] Could not override permissions for origin:', e.message);
+    const permissionsToGrant = [];
+    if (!this.options.muteMicOnJoin) permissionsToGrant.push('microphone');
+    if (!this.options.turnOffCameraOnJoin) permissionsToGrant.push('camera');
+    if (permissionsToGrant.length > 0) {
+      const context = this.browser.defaultBrowserContext();
+      try {
+        const origin = new URL(targetUrl).origin;
+        await context.overridePermissions(origin, permissionsToGrant);
+        console.log(`[MeetBot] Granted media permissions per Settings: ${permissionsToGrant.join(', ')}`);
+      } catch (e) {
+        console.warn('[MeetBot] Could not override permissions for origin:', e.message);
+      }
+    } else {
+      console.log('[MeetBot] Skipping mic/camera permissions (both muted/off in Settings).');
     }
 
     await this.page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: TIMING.GOTO_TIMEOUT_MS });
@@ -308,6 +319,9 @@ class MeetRecorderBot {
 
       const lobbyCheck = await this.checkMeetingState();
       if (waitTick >= TIMING.MIN_TICKS_BEFORE_TERMINAL_ERROR) {
+        if (lobbyCheck.state === 'AUTH_REQUIRED') {
+          await this.focusBrowserWindow().catch(() => {});
+        }
         throwIfTerminalState(lobbyCheck);
       }
       if (lobbyCheck.state === 'IN_MEETING' || lobbyCheck.state === 'WAITING_FOR_HOST') {
@@ -416,19 +430,44 @@ class MeetRecorderBot {
 
   async _enableCaptionsBestEffort() {
     try {
-      const toggledViaButton = await this.page.evaluate(() => {
-        const captionBtn = document.querySelector('button[aria-label*="caption" i], button[aria-label*="subtitles" i]');
-        if (captionBtn) {
-          if (captionBtn.getAttribute('aria-pressed') !== 'true') {
-            captionBtn.click();
+      if (this.platform?.id === 'google_meet') {
+        // Use Google Meet's direct 'c' shortcut so the 2026 "Turn on captions / Translate speech" popover never stays open
+        await this.page.evaluate(() => {
+          if (document.activeElement && /^(INPUT|TEXTAREA)$/i.test(document.activeElement.tagName)) {
+            document.activeElement.blur();
           }
-          return true;
-        }
-        return false;
-      });
-      if (!toggledViaButton && this.platform?.id === 'google_meet') {
+        });
         await this.page.keyboard.press('c');
+        await delay(400);
+        // If the floating "Turn on captions" popover is somehow open, close it cleanly
+        const closedPopover = await this.page.evaluate(() => {
+          const hasTurnOn = Array.from(document.querySelectorAll('button, [role="button"]')).some((b) =>
+            /^turn on captions$/i.test((b.innerText || b.textContent || '').trim())
+          );
+          if (hasTurnOn) {
+            const turnOnBtn = Array.from(document.querySelectorAll('button, [role="button"]')).find((b) =>
+              /^turn on captions$/i.test((b.innerText || b.textContent || '').trim())
+            );
+            if (turnOnBtn) turnOnBtn.click();
+            return true;
+          }
+          return false;
+        });
+        if (closedPopover) {
+          await delay(300);
+          await this.page.keyboard.press('Escape');
+        }
+        this.captionsOn = true;
+        console.log('[MeetBot] Live captions enabled via shortcut.');
+        return;
       }
+
+      await this.page.evaluate(() => {
+        const captionBtn = document.querySelector('button[aria-label*="caption" i], button[aria-label*="subtitles" i]');
+        if (captionBtn && captionBtn.getAttribute('aria-pressed') !== 'true') {
+          captionBtn.click();
+        }
+      });
       this.captionsOn = true;
       console.log('[MeetBot] Live captions enabled.');
     } catch {}
@@ -463,25 +502,68 @@ class MeetRecorderBot {
     }
     await delay(TIMING.START_RECORDING_SETTLE_MS);
 
-    let triggered = false;
-    for (let triggerAttempt = 1; triggerAttempt <= 2 && !triggered; triggerAttempt++) {
+    let startedAck = null;
+    const maxStartAttempts = 3;
+    for (let triggerAttempt = 1; triggerAttempt <= maxStartAttempts; triggerAttempt++) {
+      if (!this.page || this.page.isClosed()) {
+        throw createBotError('Meeting page closed while starting recording.', BOT_ERROR_CODES.PAGE_CLOSED);
+      }
       try {
-        if (!this.page || this.page.isClosed()) {
-          throw createBotError('Meeting page closed while starting recording.', BOT_ERROR_CODES.PAGE_CLOSED);
-        }
-        await this.page.evaluate(() => {
-          window.postMessage({ type: 'START_RECORDING_BOT' }, '*');
-          window.dispatchEvent(new CustomEvent('START_RECORDING_BOT'));
+        // Send a SINGLE trigger and wait up to 5s for the extension's START_RECORDING_BOT_ACK
+        startedAck = await this.page.evaluate(() => {
+          return new Promise((resolve) => {
+            let done = false;
+            const finish = (payload) => {
+              if (done) return;
+              done = true;
+              window.removeEventListener('message', onMsg);
+              clearTimeout(timer);
+              resolve(payload);
+            };
+            const onMsg = (event) => {
+              if (event.data?.type === 'START_RECORDING_BOT_ACK') {
+                finish({
+                  acked: true,
+                  ok: Boolean(event.data.ok),
+                  error: event.data.response?.error || null,
+                });
+              }
+            };
+            const timer = setTimeout(() => finish({ acked: false, ok: false, error: 'ACK timeout' }), 5000);
+            window.addEventListener('message', onMsg);
+            window.postMessage({ type: 'START_RECORDING_BOT' }, '*');
+          });
         });
-        triggered = true;
+
+        if (startedAck?.ok) {
+          break;
+        }
+        console.warn(
+          `[MeetBot] Recording start attempt ${triggerAttempt}/${maxStartAttempts} did not confirm (${startedAck?.error || 'no ACK'}).`
+        );
       } catch (err) {
-        if (triggerAttempt === 2) throw err;
-        await delay(1000);
+        console.warn(`[MeetBot] Recording start attempt ${triggerAttempt}/${maxStartAttempts} error: ${err.message}`);
+        startedAck = { acked: false, ok: false, error: err.message };
+      }
+
+      if (triggerAttempt < maxStartAttempts) {
+        if (typeof onStatusUpdate === 'function') {
+          onStatusUpdate(`Retrying recording start (${triggerAttempt + 1}/${maxStartAttempts})...`);
+        }
+        await delay(2000);
       }
     }
 
+    if (!startedAck?.ok) {
+      this.isRecording = false;
+      throw createBotError(
+        `Recording failed to start after ${maxStartAttempts} attempts (${startedAck?.error || 'extension did not acknowledge'}).`,
+        BOT_ERROR_CODES.RECORDING_START_FAILED
+      );
+    }
+
     this.isRecording = true;
-    console.log('[MeetBot] Recording successfully initiated inside the live class!');
+    console.log('[MeetBot] Recording confirmed active inside the live class!');
     this.startAutoLeaveWatcher(durationMinutes, onAutoLeave, onUnexpectedDisconnect);
   }
 
@@ -492,7 +574,40 @@ class MeetRecorderBot {
     const autoLeave = this.options.autoLeave || {};
     const startTime = Date.now();
     const maxDurationMs = durationMinutes * 60 * 1000;
+    const keepAliveAbove =
+      autoLeave.keepAliveIfParticipantsAbove !== undefined
+        ? Number(autoLeave.keepAliveIfParticipantsAbove)
+        : 3;
     let lowParticipantStart = null;
+    let loggedOvertimeKeepAlive = false;
+    let disconnectHandled = false;
+
+    const triggerCrashRecovery = (reason) => {
+      if (disconnectHandled || this._closingIntentionally) return;
+      disconnectHandled = true;
+      console.warn(`[MeetBot] Unexpected crash/disconnect detected (${reason}). Triggering recovery...`);
+      if (this.monitorInterval) {
+        clearInterval(this.monitorInterval);
+        this.monitorInterval = null;
+      }
+      if (typeof onUnexpectedDisconnect === 'function') {
+        onUnexpectedDisconnect(reason);
+      }
+    };
+
+    if (this.page && typeof this.page.once === 'function') {
+      this.page.once('error', (err) => {
+        console.error('[MeetBot] Page renderer crashed:', err?.message || err);
+        triggerCrashRecovery('page_crashed');
+      });
+    }
+    if (this.browser && typeof this.browser.once === 'function') {
+      this.browser.once('disconnected', () => {
+        if (this.isRecording && !this._closingIntentionally) {
+          triggerCrashRecovery('browser_disconnected');
+        }
+      });
+    }
 
     this.monitorInterval = setInterval(async () => {
       if (!this.isRecording || !this.page) {
@@ -508,35 +623,31 @@ class MeetRecorderBot {
           return;
         }
 
-        if (autoLeave.enabled && autoLeave.maxDurationEnforced && Date.now() - startTime >= maxDurationMs) {
-          console.log(`[MeetBot] Max scheduled duration (${durationMinutes}m) reached. Auto-leaving meeting...`);
-          clearInterval(this.monitorInterval);
-          await this.leaveAndStop();
-          if (typeof onAutoLeave === 'function') onAutoLeave('duration_reached');
-          return;
-        }
-
         // Single IPC snapshot per watcher tick instead of 4 separate page.evaluate calls
         const platformEndedPhrases = this.platform?.endedPhrases || [];
+        const shouldCheckParticipants = !!(
+          autoLeave.enabled &&
+          (autoLeave.minParticipants > 0 || (autoLeave.maxDurationEnforced && Number.isFinite(keepAliveAbove)))
+        );
         const snapshot = await this.page.evaluate((extraEnded, checkExit, checkParticipants) => {
-          const buttons = Array.from(document.querySelectorAll('button, [role="button"], a'));
-          const rejoinBtn = buttons.find((b) => {
-            const text = (b.innerText || '').trim().toLowerCase();
-            const aria = (b.getAttribute('aria-label') || '').toLowerCase();
-            return text === 'rejoin' || aria.includes('rejoin') || text === 'try again';
-          });
-          if (rejoinBtn) {
-            rejoinBtn.click();
-            return { clickedRejoin: true };
-          }
-
           const body = document.body ? document.body.innerText || '' : '';
           const bodyLower = body.toLowerCase();
+          const host = window.location.hostname || '';
+          const pathname = window.location.pathname || '';
 
-          let isExitScreen = false;
-          if (checkExit) {
+          // 1. Detect left/ended/home screen FIRST so we NEVER auto-click "Rejoin" after leaving intentionally
+          const isMeetHome =
+            host.includes('meet.google.com') &&
+            (/^\/(home|landing)\/?$/i.test(pathname) || pathname === '/');
+          let isExitScreen = isMeetHome;
+          if (!isExitScreen && checkExit) {
             const exitPhrases = [
               ...extraEnded.map((p) => String(p).toLowerCase()),
+              'you left the meeting',
+              "you've left the meeting",
+              'you’ve left the meeting',
+              'returning to home screen',
+              'return to home screen',
               'the meeting has ended for everyone',
               'your host ended the meeting',
               'this meeting has been ended by host',
@@ -548,9 +659,25 @@ class MeetRecorderBot {
             ];
             isExitScreen = exitPhrases.some((phrase) => bodyLower.includes(phrase));
           }
+          if (isExitScreen) {
+            return { clickedRejoin: false, isExitScreen: true, isMeetHome, isNetworkDropped: false, participantCount: null };
+          }
 
+          // 2. Only click "Rejoin" / "Try again" on transient disconnect prompts (NOT after leaving/removal)
           const isNetworkDropped =
             body.includes('You lost your network connection') || body.includes('Unable to join the call');
+          if (isNetworkDropped) {
+            const buttons = Array.from(document.querySelectorAll('button, [role="button"], a'));
+            const rejoinBtn = buttons.find((b) => {
+              const text = (b.innerText || '').trim().toLowerCase();
+              const aria = (b.getAttribute('aria-label') || '').toLowerCase();
+              return text === 'rejoin' || aria.includes('rejoin') || text === 'try again';
+            });
+            if (rejoinBtn) {
+              rejoinBtn.click();
+              return { clickedRejoin: true };
+            }
+          }
 
           let participantCount = null;
           if (checkParticipants) {
@@ -567,19 +694,27 @@ class MeetRecorderBot {
             }
           }
 
-          return { clickedRejoin: false, isExitScreen, isNetworkDropped, participantCount };
-        }, platformEndedPhrases, !!(autoLeave.enabled && autoLeave.onHostExit), !!(autoLeave.enabled && autoLeave.minParticipants > 0));
+          return { clickedRejoin: false, isExitScreen: false, isMeetHome: false, isNetworkDropped, participantCount };
+        }, platformEndedPhrases, !!(autoLeave.enabled && autoLeave.onHostExit), shouldCheckParticipants);
+
+        if (typeof snapshot.participantCount === 'number') {
+          this.lastParticipantCount = snapshot.participantCount;
+        }
 
         if (snapshot.clickedRejoin) {
-          console.log('[MeetBot] Detected on-screen Rejoin button after disconnect. Clicked Rejoin!');
+          console.log('[MeetBot] Detected on-screen Rejoin button after network drop. Clicked Rejoin!');
           return;
         }
 
         if (snapshot.isExitScreen) {
-          console.log('[MeetBot] Host ended call or removed from meeting. Auto-leaving...');
+          console.log(
+            snapshot.isMeetHome
+              ? '[MeetBot] Redirected to Google Meet home screen after leaving. Finalizing recording...'
+              : '[MeetBot] Left call / host ended / removed from meeting. Finalizing recording...'
+          );
           clearInterval(this.monitorInterval);
           await this.leaveAndStop();
-          if (typeof onAutoLeave === 'function') onAutoLeave('host_ended');
+          if (typeof onAutoLeave === 'function') onAutoLeave(snapshot.isMeetHome ? 'returned_home' : 'host_ended');
           return;
         }
 
@@ -593,7 +728,31 @@ class MeetRecorderBot {
         }
 
         const { participantCount } = snapshot;
-        if (typeof participantCount === 'number') {
+
+        // Check max scheduled duration, but stay if more than `keepAliveAbove` (default 3) members are still in the call
+        if (autoLeave.enabled && autoLeave.maxDurationEnforced && Date.now() - startTime >= maxDurationMs) {
+          const hasActiveCrowd =
+            typeof participantCount === 'number' &&
+            Number.isFinite(keepAliveAbove) &&
+            participantCount > keepAliveAbove;
+
+          if (hasActiveCrowd) {
+            if (!loggedOvertimeKeepAlive) {
+              loggedOvertimeKeepAlive = true;
+              console.log(
+                `[MeetBot] Scheduled duration (${durationMinutes}m) reached, but ${participantCount} members (> ${keepAliveAbove}) are still in the meeting. Staying until call winds down...`
+              );
+            }
+          } else {
+            console.log(`[MeetBot] Max scheduled duration (${durationMinutes}m) reached. Auto-leaving meeting...`);
+            clearInterval(this.monitorInterval);
+            await this.leaveAndStop();
+            if (typeof onAutoLeave === 'function') onAutoLeave('duration_reached');
+            return;
+          }
+        }
+
+        if (autoLeave.minParticipants > 0 && typeof participantCount === 'number') {
           if (participantCount <= autoLeave.minParticipants) {
             if (!lowParticipantStart) {
               lowParticipantStart = Date.now();
@@ -621,6 +780,7 @@ class MeetRecorderBot {
   }
 
   async leaveAndStop() {
+    this._closingIntentionally = true;
     if (this.monitorInterval) {
       clearInterval(this.monitorInterval);
       this.monitorInterval = null;
@@ -657,7 +817,6 @@ class MeetRecorderBot {
     try {
       await this.page.evaluate(() => {
         window.postMessage({ type: 'STOP_RECORDING_BOT' }, '*');
-        window.dispatchEvent(new CustomEvent('STOP_RECORDING_BOT'));
       });
     } catch {}
 
@@ -665,11 +824,25 @@ class MeetRecorderBot {
     console.log(`[MeetBot] Stop command sent. Waiting for downloads in ${this.downloadDir}...`);
     await delay(TIMING.STOP_DOWNLOAD_DELAY_MS);
 
-    const results = await waitForDownloads(this.downloadDir, TIMING.DOWNLOAD_WAIT_TIMEOUT_MS, initialFiles);
-    writeSessionMetadata(this.downloadDir, {
-      completedAt: new Date().toISOString(),
-      files: results,
+    const rawResults = await waitForDownloads(this.downloadDir, TIMING.DOWNLOAD_WAIT_TIMEOUT_MS, initialFiles);
+    const classLabel = this.options.className || this.options.botName || 'Class Recording';
+    const results = renameSessionFiles(this.downloadDir, rawResults, classLabel, {
+      segment: this.options.segment || 1,
     });
+    const audioHealth = Array.isArray(results?.videos)
+      ? results.videos.map((v) => ({ file: path.basename(v), ...checkRecordingAudioHealth(v) }))
+      : [];
+    writeSessionMetadata(
+      this.downloadDir,
+      {
+        className: classLabel,
+        segment: this.options.segment || 1,
+        completedAt: new Date().toISOString(),
+        audioHealth,
+        files: results,
+      },
+      results?.baseName
+    );
 
     const settings = getSettings();
     if (settings.autoCompressHevc && Array.isArray(results?.videos)) {
@@ -684,6 +857,7 @@ class MeetRecorderBot {
   }
 
   async close() {
+    this._closingIntentionally = true;
     if (this.monitorInterval) {
       clearInterval(this.monitorInterval);
       this.monitorInterval = null;
@@ -731,6 +905,10 @@ class MeetRecorderBot {
     return this.lastFramePromise;
   }
 
+  getLastParticipantCount() {
+    return this.lastParticipantCount;
+  }
+
   getControlState() {
     return {
       active: !!(this.page && !this.page.isClosed()),
@@ -758,11 +936,15 @@ class MeetRecorderBot {
   async toggleCaptions() {
     if (!this.page || this.page.isClosed()) throw new Error('No active meeting page.');
     try {
-      const btn = await this.page.$('button[aria-label*="caption" i], button[aria-label*="subtitle" i]');
-      if (btn) {
-        await btn.click();
-      } else {
+      if (this.platform?.id === 'google_meet') {
         await this.page.keyboard.press('c');
+      } else {
+        const btn = await this.page.$('button[aria-label*="caption" i], button[aria-label*="subtitle" i]');
+        if (btn) {
+          await btn.click();
+        } else {
+          await this.page.keyboard.press('c');
+        }
       }
     } catch {
       await this.page.keyboard.press('c');
@@ -773,6 +955,16 @@ class MeetRecorderBot {
 
   async focusBrowserWindow() {
     if (!this.page || this.page.isClosed()) throw new Error('No active meeting page.');
+    // If Chrome was launched off-screen in background mode, restore it onto the primary display first
+    try {
+      const cdp = await this.page.target().createCDPSession();
+      const { windowId } = await cdp.send('Browser.getWindowForTarget');
+      await cdp.send('Browser.setWindowBounds', {
+        windowId,
+        bounds: { left: 80, top: 60, width: 1280, height: 820, windowState: 'normal' },
+      });
+      await cdp.detach();
+    } catch {}
     await this.page.bringToFront();
     return this.getControlState();
   }

@@ -3,33 +3,75 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MeetRecord Pro | Automated Google Meet Bot Dashboard</title>
+  <title>MeetRecord Pro | Autonomous Meeting Recorder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="apple-glass.css">
 </head>
 <body>
-  <!-- Ambient background glow effects -->
-  <div class="ambient-glow glow-1"></div>
-  <div class="ambient-glow glow-2"></div>
+  <!-- Subtle ambient lighting pools -->
+  <div class="ambient-glow glow-1" aria-hidden="true"></div>
+  <div class="ambient-glow glow-2" aria-hidden="true"></div>
 
-  <!-- Navigation Bar -->
-  <header class="navbar">
-    <div class="nav-container">
-      <div class="brand">
+  <div class="app-shell">
+    <!-- Left Floating Glass Sidebar (macOS System Settings / Linear style) -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
         <div class="brand-icon">
           <span class="rec-dot"></span>
         </div>
         <div class="brand-text">
           <h1>MeetRecord<span class="accent-text">.AI</span></h1>
-          <span class="brand-subtitle">Autonomous Class & Meeting Recorder</span>
+          <span class="brand-subtitle">Recorder Pro</span>
         </div>
       </div>
 
-      <div class="nav-right">
+      <div class="sidebar-nav-label">WORKSPACE</div>
+      <nav class="tabs-bar" aria-label="Dashboard Sections">
+        <button class="tab-btn active" data-tab="timetable" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Timetable</span>
+        </button>
+        <button class="tab-btn" data-tab="subjects" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Class Catalog</span>
+        </button>
+        <button class="tab-btn" data-tab="instant" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Instant Record</span>
+        </button>
+        <button class="tab-btn" data-tab="recordings" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2.5"/></svg>
+          <span>Recordings</span>
+        </button>
+        <button class="tab-btn" data-tab="settings" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <!-- Bottom-anchored Daemon & Account Cluster -->
+      <div class="sidebar-footer">
+        <div class="sidebar-section">
+          <div class="sidebar-section-label">DAEMON STATUS</div>
+          <div class="scheduler-control-box">
+            <div id="scheduler-pill" class="status-pill active">
+              <span class="status-indicator"></span>
+              <span id="scheduler-status-text">Scheduler Running</span>
+            </div>
+            <button id="btn-toggle-scheduler" class="btn-secondary btn-sm btn-full" type="button" title="Toggle scheduler daemon">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>
+              <span id="toggle-scheduler-label">Pause Daemon</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
         <!-- Connected Google Account Pill -->
-        <div id="account-pill" class="account-pill" title="Click to view Google Account Settings">
+        <div id="account-pill" class="account-pill" role="button" tabindex="0" title="Click to view Google Account Settings">
           <div id="account-avatar-wrapper" class="avatar-circle">
             <span id="account-avatar-initials">G</span>
             <img id="account-avatar-img" src="" alt="Avatar" style="display: none;">
@@ -38,624 +80,673 @@
             <span id="account-pill-name" class="pill-name">Guest Mode</span>
             <span id="account-pill-email" class="pill-email">Not Logged In</span>
           </div>
+          <svg class="account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="workspace">
+      <!-- Dynamic Island-style Live Recording Banner (hidden when idle) -->
+      <div id="live-recording-banner" class="live-banner" style="display: none;">
+        <div class="live-banner-content">
+          <div class="live-badge">
+            <span class="live-pulse"></span>
+            <span id="live-badge-status">RECORDING LIVE</span>
+          </div>
+          <div class="live-info">
+            <span class="live-title" id="live-session-name">Maths Lecture</span>
+            <span class="live-time" id="live-session-timer">00:00:00</span>
+            <span class="live-status-tag" id="live-session-status" style="display: none;"></span>
+          </div>
+          <div class="live-banner-actions">
+            <button id="btn-open-live-viewer" class="btn-glass-live" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              Watch Live
+            </button>
+            <button id="btn-stop-live-rec" class="btn-danger btn-sm" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+              Stop &amp; Save
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Sticky Top Context Bar (56px) -->
+      <header class="topbar navbar">
+        <div class="topbar-left">
+          <div class="topbar-mobile-brand">
+            <div class="brand-icon brand-icon-sm"><span class="rec-dot"></span></div>
+            <span class="topbar-mobile-title">MeetRecord<span class="accent-text">.AI</span></span>
+          </div>
+          <span class="topbar-breadcrumb">Dashboard</span>
         </div>
 
-        <!-- Live Indian Time (IST) Clock Pill -->
-        <div class="ist-clock-pill" title="Indian Standard Time (IST - Asia/Kolkata)">
-          <span class="tz-flag">🇮🇳</span>
-          <span id="live-ist-clock" class="ist-time-text">--:-- -- IST</span>
+        <div class="topbar-right">
+          <div class="ist-clock-pill" title="Indian Standard Time (IST - Asia/Kolkata)">
+            <span class="tz-dot" aria-hidden="true"></span>
+            <span id="live-ist-clock" class="ist-time-text">--:-- -- IST</span>
+          </div>
+
+          <button id="btn-nav-live-viewer" class="btn-glass-live" type="button" title="Open Live Meeting Viewer &amp; Controls">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+            <span>Live View</span>
+          </button>
         </div>
+      </header>
 
-        <div id="scheduler-pill" class="status-pill active">
-          <span class="status-indicator"></span>
-          <span id="scheduler-status-text">Scheduler Running</span>
-        </div>
+      <main class="main-container">
+        <!-- Compact Asymmetric "Up Next" Hero Bento Strip -->
+        <section class="metrics-grid" aria-label="Overview">
+          <div class="metric-card highlight hero-next-class">
+            <div class="metric-header">
+              <span class="metric-label">NEXT UPCOMING CLASS</span>
+              <span class="countdown-badge" id="next-class-countdown">--</span>
+            </div>
+            <div class="hero-next-body">
+              <div class="hero-next-info">
+                <h2 id="next-class-title" class="metric-main-text">Scanning schedule...</h2>
+                <p id="next-class-meta" class="metric-subtext">--</p>
+              </div>
+              <div class="metric-footer" id="next-class-link-wrapper" style="display: none;">
+                <a id="next-class-link" href="#" target="_blank" class="link-preview">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+                  Open Meet
+                </a>
+              </div>
+            </div>
+          </div>
 
-        <button id="btn-toggle-scheduler" class="btn-secondary btn-sm" title="Toggle scheduler daemon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>
-          <span id="toggle-scheduler-label">Pause Daemon</span>
-        </button>
-      </div>
-    </div>
-  </header>
+          <div class="stats-cluster">
+            <div class="metric-card stat-cell">
+              <div class="metric-header">
+                <span class="metric-label">TIMETABLE</span>
+              </div>
+              <div class="metric-body">
+                <h2 id="stat-total-classes" class="metric-main-text stat-number">0</h2>
+                <p id="stat-active-classes" class="metric-subtext">0 active</p>
+              </div>
+            </div>
 
-  <!-- Live Recording Warning Banner (Hidden by default, shown when actively recording) -->
-  <div id="live-recording-banner" class="live-banner" style="display: none;">
-    <div class="live-banner-content">
-      <div class="live-badge">
-        <span class="live-pulse"></span>
-        <span id="live-badge-status">RECORDING LIVE</span>
-      </div>
-      <div class="live-info">
-        <span class="live-title" id="live-session-name">Maths Lecture</span>
-        <span class="live-time" id="live-session-timer">00:00:00</span>
-        <span class="live-status-tag" id="live-session-status" style="display: none;"></span>
-      </div>
-      <button id="btn-stop-live-rec" class="btn-danger btn-sm">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-        Stop & Save
-      </button>
+            <div class="metric-card stat-cell">
+              <div class="metric-header">
+                <span class="metric-label">CATALOG</span>
+              </div>
+              <div class="metric-body">
+                <h2 id="stat-total-subjects" class="metric-main-text stat-number">0</h2>
+                <p id="stat-subjects-summary" class="metric-subtext">Saved classes</p>
+              </div>
+            </div>
+
+            <div class="metric-card stat-cell">
+              <div class="metric-header">
+                <span class="metric-label">RECORDED</span>
+              </div>
+              <div class="metric-body">
+                <h2 id="stat-total-recordings" class="metric-main-text stat-number">0</h2>
+                <p class="metric-subtext">Saved files</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1: WEEKLY TIMETABLE -->
+        <section id="tab-timetable" class="tab-content active">
+          <div class="section-toolbar timetable-toolbar">
+            <div class="day-filters" role="group" aria-label="Filter by weekday">
+              <button class="day-filter active" data-day="all" type="button">All</button>
+              <button class="day-filter" data-day="mon" type="button">Mon</button>
+              <button class="day-filter" data-day="tue" type="button">Tue</button>
+              <button class="day-filter" data-day="wed" type="button">Wed</button>
+              <button class="day-filter" data-day="thu" type="button">Thu</button>
+              <button class="day-filter" data-day="fri" type="button">Fri</button>
+              <button class="day-filter" data-day="sat" type="button">Sat</button>
+              <button class="day-filter" data-day="sun" type="button">Sun</button>
+            </div>
+
+            <div class="toolbar-actions">
+              <button id="btn-import-ics" class="btn-secondary btn-sm btn-ics-hook" type="button" disabled title="Calendar .ics import hook (coming soon)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Import .ics
+              </button>
+              <button id="btn-quick-manage-subjects" class="btn-secondary btn-sm" type="button" title="Manage your class directory and Meet links">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                Manage Catalog
+              </button>
+              <button id="btn-open-add-modal" class="btn-primary" type="button">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span id="btn-open-add-label">Schedule Class</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="timetable-grid" class="cards-grid">
+            <!-- Rendered dynamically via app.js -->
+          </div>
+        </section>
+
+        <!-- TAB 2: CLASSES & MEETINGS CATALOG -->
+        <section id="tab-subjects" class="tab-content">
+          <div class="section-toolbar">
+            <div>
+              <h2 class="section-title">Classes &amp; Meetings Catalog</h2>
+              <p class="section-subtext">Save your recurring classes and meeting links once, then schedule them in seconds.</p>
+            </div>
+
+            <button id="btn-toggle-subject-editor" class="btn-primary" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span id="btn-toggle-subject-text">Add Class Variety</span>
+            </button>
+          </div>
+
+          <!-- Add / Edit Class Drawer Card -->
+          <div id="subject-editor-card" class="subject-editor-card" style="display: none;">
+            <div class="editor-header">
+              <div class="editor-title-wrap">
+                <div class="editor-icon" id="editor-badge-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                </div>
+                <div>
+                  <h3 id="subject-editor-title">Register Class / Meeting</h3>
+                  <p class="helper-text">Define meeting name and link to select easily in your timetable.</p>
+                </div>
+              </div>
+              <button type="button" id="btn-close-subject-editor" class="btn-close" title="Close form">&times;</button>
+            </div>
+
+            <form id="subject-editor-form" class="subject-form-layout">
+              <input type="hidden" id="subject-edit-id" value="">
+
+              <div class="form-row">
+                <div class="form-group flex-2">
+                  <label for="subject-input-name">Class / Meeting Name</label>
+                  <input type="text" id="subject-input-name" placeholder="e.g. Advance Engineering Math, Robotics" required autocomplete="off">
+                </div>
+
+                <div class="form-group flex-3">
+                  <label for="subject-input-link">Google Meet URL</label>
+                  <input type="text" id="subject-input-link" placeholder="https://meet.google.com/abc-defg-hij" required autocomplete="off">
+                </div>
+              </div>
+
+              <div class="form-row align-end-wrap">
+                <div class="form-group">
+                  <label for="subject-input-duration">Default Duration</label>
+                  <div class="duration-quick-selector">
+                    <input type="number" id="subject-input-duration" value="60" min="5" max="360" class="input-duration-box" required>
+                    <span class="unit-text">min</span>
+                    <div class="chips-group">
+                      <button type="button" class="chip-duration-sm" onclick="setSubjectFormDuration(45)">45m</button>
+                      <button type="button" class="chip-duration-sm active" onclick="setSubjectFormDuration(60)">60m</button>
+                      <button type="button" class="chip-duration-sm" onclick="setSubjectFormDuration(90)">90m</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>Color Badge</label>
+                  <div class="color-picker-circles" id="color-picker-circles">
+                    <button type="button" class="color-circle active" data-color="#6366f1" style="background: #6366f1;" title="Indigo"></button>
+                    <button type="button" class="color-circle" data-color="#06b6d4" style="background: #06b6d4;" title="Cyan"></button>
+                    <button type="button" class="color-circle" data-color="#10b981" style="background: #10b981;" title="Emerald"></button>
+                    <button type="button" class="color-circle" data-color="#f59e0b" style="background: #f59e0b;" title="Amber"></button>
+                    <button type="button" class="color-circle" data-color="#ec4899" style="background: #ec4899;" title="Rose"></button>
+                    <button type="button" class="color-circle" data-color="#8b5cf6" style="background: #8b5cf6;" title="Violet"></button>
+                  </div>
+                  <input type="hidden" id="subject-input-color" value="#6366f1">
+                </div>
+
+                <div class="form-actions-end">
+                  <button type="button" id="btn-cancel-subject-editor" class="btn-secondary">Cancel</button>
+                  <button type="submit" id="btn-submit-subject" class="btn-primary">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span id="btn-submit-subject-text">Save Class to Directory</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div id="subjects-grid" class="subjects-cards-grid">
+            <!-- Rendered dynamically via app.js -->
+          </div>
+        </section>
+
+        <!-- TAB 3: INSTANT RECORD -->
+        <section id="tab-instant" class="tab-content">
+          <div class="instant-card">
+            <div class="instant-header">
+              <div class="instant-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </div>
+              <div>
+                <h3>Launch Instant Recording</h3>
+                <p>Paste a meeting link to start the autonomous recorder immediately.</p>
+              </div>
+            </div>
+
+            <form id="instant-record-form" class="instant-form">
+              <div class="form-group">
+                <label for="instant-link">Meeting URL</label>
+                <input type="url" id="instant-link" placeholder="https://meet.google.com/abc-defg-hij" required>
+                <div class="supported-platforms-row" aria-label="Supported meeting platforms">
+                  <span class="platform-badge meet"><span class="p-dot"></span>Google Meet</span>
+                  <span class="platform-badge zoom"><span class="p-dot"></span>Zoom</span>
+                  <span class="platform-badge teams"><span class="p-dot"></span>Teams</span>
+                  <span class="platform-badge webex"><span class="p-dot"></span>Webex</span>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="instant-name">Session Name (Optional)</label>
+                  <input type="text" id="instant-name" placeholder="e.g. Ad-hoc Team Sync">
+                </div>
+                <div class="form-group">
+                  <label for="instant-duration">Duration (Minutes)</label>
+                  <input type="number" id="instant-duration" value="60" min="5" max="300" required>
+                </div>
+              </div>
+
+              <button type="submit" id="btn-start-instant" class="btn-primary btn-lg btn-full">
+                <span class="btn-text">Start Automated Recording Now</span>
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- TAB 4: RECORDINGS LIBRARY -->
+        <section id="tab-recordings" class="tab-content">
+          <div class="section-toolbar">
+            <div>
+              <h2 class="section-title">Recordings Library</h2>
+              <p class="section-subtext path-mono" id="storage-dir-display">Storage path: ./backend/recordings</p>
+            </div>
+            <button id="btn-refresh-recordings" class="btn-secondary btn-sm" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              Refresh
+            </button>
+          </div>
+
+          <div class="recordings-table-wrapper">
+            <table class="recordings-table">
+              <thead>
+                <tr>
+                  <th>File Name</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Date</th>
+                  <th style="text-align: right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="recordings-list">
+                <!-- Rendered dynamically via app.js -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB 5: SETTINGS & ACCOUNT (macOS System Settings Grouped Layout) -->
+        <section id="tab-settings" class="tab-content">
+          <div class="settings-header-intro">
+            <h2 class="section-title">Settings &amp; Account</h2>
+            <p class="section-subtext">Configure your Google identity, automation rules, storage location, and system launch behavior.</p>
+          </div>
+
+          <div class="settings-groups-stack">
+            <!-- GROUP A: Account & Identity -->
+            <div class="settings-group">
+              <h3 class="settings-group-label">ACCOUNT &amp; IDENTITY</h3>
+
+              <!-- 1. Google Account Connection Card -->
+              <div class="settings-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon account-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </div>
+                  <div>
+                    <h3>Google Account Connection</h3>
+                    <p>Connect your Google account so the bot can join restricted school, college, and work meetings.</p>
+                  </div>
+                </div>
+
+                <div id="account-status-card" class="account-card-box">
+                  <div class="account-card-left">
+                    <div class="avatar-large" id="account-card-avatar">G</div>
+                    <div>
+                      <h4 id="account-card-name">Guest Mode</h4>
+                      <p id="account-card-email" class="account-email-text">No Google account logged in</p>
+                      <span id="account-card-badge" class="badge-neutral">Guest Mode Active</span>
+                    </div>
+                  </div>
+                  <div class="account-card-right">
+                    <button id="btn-login-google" class="btn-primary btn-sm" type="button">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+                      Log In via Chrome
+                    </button>
+                    <button id="btn-import-google" class="btn-secondary btn-sm" type="button" title="Import login cookies from your installed Chrome">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+                      Quick Import from Chrome
+                    </button>
+                    <button id="btn-logout-google" class="btn-secondary btn-sm" type="button" style="display: none;" title="Disconnect Google account and switch to guest mode">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+                      Log Out
+                    </button>
+                  </div>
+                </div>
+                <p class="tip-text">Persistent profile stored securely in <code>backend/bot_profile</code> across restarts.</p>
+              </div>
+
+              <!-- 2. Bot Joining Preferences Card -->
+              <div class="settings-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon bot-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg>
+                  </div>
+                  <div>
+                    <h3>Bot Joining Preferences</h3>
+                    <p>Configure default display name and audio/video state upon joining.</p>
+                  </div>
+                </div>
+
+                <form id="form-bot-prefs" class="settings-form">
+                  <div class="form-group">
+                    <label for="setting-bot-name">Guest Display Name (Used if not logged into Google)</label>
+                    <input type="text" id="setting-bot-name" value="Meeting Recorder Bot" required>
+                  </div>
+
+                  <div class="checkbox-options-grid">
+                    <label class="checkbox-item">
+                      <input type="checkbox" id="setting-mute-mic" checked>
+                      <span><strong>Auto-mute microphone on join</strong> (Keeps bot quiet during lectures)</span>
+                    </label>
+                    <label class="checkbox-item">
+                      <input type="checkbox" id="setting-turn-off-cam" checked>
+                      <span><strong>Turn off camera on join</strong> (Saves bandwidth &amp; CPU)</span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <button type="submit" class="btn-primary btn-sm">Save Preferences</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- GROUP B: Automation & Reliability -->
+            <div class="settings-group">
+              <h3 class="settings-group-label">AUTOMATION &amp; RELIABILITY</h3>
+
+              <!-- 3. Smart Auto-Leave Rules Card -->
+              <div class="settings-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon leave-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+                  </div>
+                  <div>
+                    <h3>Smart Auto-Leave Rules</h3>
+                    <p>Define when the bot automatically leaves the meeting and finalizes recordings.</p>
+                  </div>
+                </div>
+
+                <form id="form-autoleave" class="settings-form">
+                  <div class="form-group checkbox-group">
+                    <label class="switch-control">
+                      <input type="checkbox" id="setting-autoleave-enabled" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                    <span class="switch-label"><strong>Enable Smart Auto-Leave</strong> (Exits call automatically when conditions are met)</span>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="setting-min-participants">Leave when participants drop below</label>
+                      <div class="input-with-unit">
+                        <input type="number" id="setting-min-participants" min="1" max="50" value="2">
+                        <span class="unit-text">attendees</span>
+                      </div>
+                      <small class="helper-text">e.g. Set to 2 to leave when everyone else has exited.</small>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="setting-grace-period">Grace period before leaving</label>
+                      <div class="input-with-unit">
+                        <input type="number" id="setting-grace-period" min="10" max="600" value="60">
+                        <span class="unit-text">seconds</span>
+                      </div>
+                      <small class="helper-text">Waits briefly in case someone temporarily disconnects.</small>
+                    </div>
+                  </div>
+
+                  <div class="checkbox-options-grid">
+                    <label class="checkbox-item">
+                      <input type="checkbox" id="setting-leave-on-host-exit" checked>
+                      <span><strong>Exit immediately when host ends meeting</strong> (or if bot is removed)</span>
+                    </label>
+                    <label class="checkbox-item">
+                      <input type="checkbox" id="setting-leave-on-max-duration" checked>
+                      <span><strong>Enforce scheduled class duration limit</strong></span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <button type="submit" class="btn-primary btn-sm">Save Auto-Leave Rules</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- 4. Auto-Rejoin & Failure Retries Card -->
+              <div class="settings-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                  </div>
+                  <div>
+                    <h3>Auto-Rejoin &amp; Failure Retries</h3>
+                    <p>Configure automatic reconnect behavior if joining fails or a session disconnects.</p>
+                  </div>
+                </div>
+
+                <form id="form-rejoin-settings" class="settings-form">
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="setting-rejoin-retries">Max Retry Attempts</label>
+                      <input type="number" id="setting-rejoin-retries" min="1" max="10" value="3" required>
+                      <small class="helper-text">Default: 3 attempts before giving up.</small>
+                    </div>
+                    <div class="form-group">
+                      <label for="setting-rejoin-delay">Retry Interval (Seconds)</label>
+                      <input type="number" id="setting-rejoin-delay" min="3" max="120" value="10" required>
+                      <small class="helper-text">Wait time between retry attempts.</small>
+                    </div>
+                  </div>
+
+                  <div class="form-group checkbox-group">
+                    <label class="switch-control">
+                      <input type="checkbox" id="setting-auto-rejoin-disconnect" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                    <span class="switch-label"><strong>Auto-rejoin on unexpected disconnect</strong> (Reconnects if network flickers mid-class)</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="setting-max-lobby-wait">Host Admission Wait Timeout (Minutes)</label>
+                    <input type="number" id="setting-max-lobby-wait" min="1" max="60" value="15" required>
+                    <small class="helper-text">Waits in the lobby for host admission. Recording starts only after joining.</small>
+                  </div>
+
+                  <div>
+                    <button type="submit" class="btn-primary btn-sm">Save Rejoin Settings</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- GROUP C: Storage, Browser & System -->
+            <div class="settings-group">
+              <h3 class="settings-group-label">STORAGE, BROWSER &amp; SYSTEM</h3>
+
+              <!-- 5. Video & File Storage Location Card -->
+              <div class="settings-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon folder-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  </div>
+                  <div>
+                    <h3>Video &amp; File Storage Location</h3>
+                    <p>Choose the folder where recordings (.webm), transcripts (.txt), subtitles (.vtt), and attendance (.csv) are saved.</p>
+                  </div>
+                </div>
+
+                <form id="form-storage-path" class="settings-form">
+                  <div class="form-group">
+                    <label for="setting-storage-path">Storage Directory Absolute Path</label>
+                    <div class="input-with-button">
+                      <input type="text" id="setting-storage-path" placeholder="E:\Recording Bot\Record Bot\backend\recordings" required>
+                      <button type="submit" class="btn-primary">Apply Path</button>
+                    </div>
+                    <small class="helper-text">The directory is created automatically if it does not exist.</small>
+                  </div>
+                </form>
+              </div>
+
+              <!-- 6. Default Browser & Launch Settings Card -->
+              <div class="settings-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                  </div>
+                  <div>
+                    <h3>Default Browser &amp; Launch Settings</h3>
+                    <p>Configure which browser runs the dashboard and automated recorder.</p>
+                  </div>
+                </div>
+
+                <form id="form-browser-settings" class="settings-form">
+                  <div class="form-group checkbox-group">
+                    <label class="switch-control">
+                      <input type="checkbox" id="setting-auto-open-browser" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                    <span class="switch-label"><strong>Auto-open Dashboard on startup</strong> (Opens in your default browser automatically)</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="setting-browser-engine">Recording Bot Chromium Engine</label>
+                    <select id="setting-browser-engine" class="select-styled">
+                      <option value="testing_chrome">Chrome for Testing (Isolated &amp; Optimized — Recommended)</option>
+                      <option value="system_chrome">Default Installed Google Chrome (System Chrome.exe)</option>
+                    </select>
+                    <small class="helper-text">Select which browser binary Puppeteer uses to capture meeting tabs.</small>
+                  </div>
+
+                  <div class="inline-actions-row">
+                    <button type="submit" class="btn-primary btn-sm">Save Browser Settings</button>
+                    <button type="button" id="btn-test-open-browser" class="btn-secondary btn-sm">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+                      Open in Default Browser
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- 7. Windows Auto-Startup Card -->
+              <div class="settings-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                  </div>
+                  <div>
+                    <h3>Windows Auto-Startup on Boot</h3>
+                    <p>Launch the recorder bot silently in the background when your PC starts.</p>
+                  </div>
+                </div>
+
+                <div class="settings-form">
+                  <div class="startup-status-box">
+                    <div>
+                      <div class="startup-status-row">
+                        <strong>Windows Startup Status</strong>
+                        <span id="startup-status-badge" class="badge-neutral">Checking...</span>
+                      </div>
+                      <small id="startup-status-desc" class="helper-text">Checking Windows startup configuration...</small>
+                    </div>
+                    <button type="button" id="btn-toggle-startup" class="btn-primary btn-sm">
+                      Enable Auto-Start
+                    </button>
+                  </div>
+                  <p class="tip-text">
+                    When enabled, the bot runs quietly on PC boot with zero console windows. You can also launch <code>Google Meet Recorder.exe</code> or <code>START.bat</code> anytime.
+                  </p>
+                </div>
+              </div>
+
+              <!-- 8. Optional Additive System Health Card -->
+              <div class="settings-card health-card">
+                <div class="settings-card-header">
+                  <div class="settings-icon health-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                  </div>
+                  <div>
+                    <h3>System Health</h3>
+                    <p>Quick readiness summary for storage, media processing, and platform adapters.</p>
+                  </div>
+                </div>
+                <div class="health-metrics-row">
+                  <div class="health-metric-tile">
+                    <span class="health-label">Disk Storage</span>
+                    <span id="health-disk-status" class="health-value">Ready</span>
+                  </div>
+                  <div class="health-metric-tile">
+                    <span class="health-label">ffmpeg Pipeline</span>
+                    <span id="health-ffmpeg-status" class="health-value">Check via API</span>
+                  </div>
+                  <div class="health-metric-tile">
+                    <span class="health-label">Platform Adapters</span>
+                    <span id="health-platform-status" class="health-value">4 Ready</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <main class="main-container">
-    <!-- Top Metrics Overview -->
-    <section class="metrics-grid">
-      <div class="metric-card highlight">
-        <div class="metric-header">
-          <span class="metric-label">NEXT UPCOMING CLASS</span>
-          <span class="countdown-badge" id="next-class-countdown">--</span>
-        </div>
-        <div class="metric-body">
-          <h2 id="next-class-title" class="metric-main-text">Scanning schedule...</h2>
-          <p id="next-class-meta" class="metric-subtext">--</p>
-        </div>
-        <div class="metric-footer" id="next-class-link-wrapper" style="display: none;">
-          <a id="next-class-link" href="#" target="_blank" class="link-preview">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
-            Open Meet Link
-          </a>
-        </div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-header">
-          <span class="metric-label">TIMETABLE SESSIONS</span>
-          <span class="icon-chip">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          </span>
-        </div>
-        <div class="metric-body">
-          <h2 id="stat-total-classes" class="metric-main-text">0</h2>
-          <p id="stat-active-classes" class="metric-subtext">0 active across Mon-Sun</p>
-        </div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-header">
-          <span class="metric-label">CLASS CATALOG</span>
-          <span class="icon-chip">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          </span>
-        </div>
-        <div class="metric-body">
-          <h2 id="stat-total-subjects" class="metric-main-text">0</h2>
-          <p id="stat-subjects-summary" class="metric-subtext">Advance Engg Math, Robotics...</p>
-        </div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-header">
-          <span class="metric-label">RECORDED SESSIONS</span>
-          <span class="icon-chip">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          </span>
-        </div>
-        <div class="metric-body">
-          <h2 id="stat-total-recordings" class="metric-main-text">0</h2>
-          <p class="metric-subtext">Videos & transcripts saved</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Main Content Tabs -->
-    <div class="tabs-bar">
-      <button class="tab-btn active" data-tab="timetable">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        Weekly Timetable
-      </button>
-      <button class="tab-btn" data-tab="subjects">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-        Classes & Meetings Catalog
-      </button>
-      <button class="tab-btn" data-tab="instant">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        Instant Record
-      </button>
-      <button class="tab-btn" data-tab="recordings">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-        Recordings Library
-      </button>
-      <button class="tab-btn" data-tab="settings">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        Settings & Account
-      </button>
-    </div>
-
-    <!-- TAB 1: WEEKLY TIMETABLE -->
-    <section id="tab-timetable" class="tab-content active">
-      <div class="section-toolbar timetable-toolbar">
-        <div class="day-filters">
-          <button class="day-filter active" data-day="all">All Days</button>
-          <button class="day-filter" data-day="mon">Mon</button>
-          <button class="day-filter" data-day="tue">Tue</button>
-          <button class="day-filter" data-day="wed">Wed</button>
-          <button class="day-filter" data-day="thu">Thu</button>
-          <button class="day-filter" data-day="fri">Fri</button>
-          <button class="day-filter" data-day="sat">Sat</button>
-          <button class="day-filter" data-day="sun">Sun</button>
-        </div>
-
-        <div class="toolbar-actions">
-          <button id="btn-quick-manage-subjects" class="btn-secondary btn-sm" title="Manage your class directory and Meet links">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            Manage Classes
-          </button>
-          <button id="btn-open-add-modal" class="btn-primary">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span id="btn-open-add-label">+ Schedule Class</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Schedule Cards Grid -->
-      <div id="timetable-grid" class="cards-grid">
-        <!-- Rendered dynamically via app.js -->
-      </div>
-    </section>
-
-    <!-- TAB 2: CLASS & MEETING DIRECTORY (VARIETY OF CLASSES) -->
-    <section id="tab-subjects" class="tab-content">
-      <div class="section-toolbar">
-        <div>
-          <h2 style="font-size: 1.25rem; font-weight: 700;">Classes & Meetings Catalog</h2>
-          <p class="section-subtext">Add the variety of classes you attend (Advance Engineering Math, Robotics, etc.) and their Google Meet links once. Then schedule them in seconds without re-typing links!</p>
-        </div>
-
-        <button id="btn-toggle-subject-editor" class="btn-primary">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          <span id="btn-toggle-subject-text">+ Add New Class Variety</span>
-        </button>
-      </div>
-
-      <!-- Add / Edit Class Drawer Card -->
-      <div id="subject-editor-card" class="subject-editor-card" style="display: none;">
-        <div class="editor-header">
-          <div class="editor-title-wrap">
-            <div class="editor-icon" id="editor-badge-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            </div>
-            <div>
-              <h3 id="subject-editor-title">Register Class / Meeting</h3>
-              <p class="helper-text">Define meeting name and Google Meet link to select easily in your timetable.</p>
-            </div>
-          </div>
-          <button type="button" id="btn-close-subject-editor" class="btn-close" title="Close form">&times;</button>
-        </div>
-
-        <form id="subject-editor-form" class="subject-form-layout">
-          <input type="hidden" id="subject-edit-id" value="">
-
-          <div class="form-row">
-            <div class="form-group flex-2">
-              <label for="subject-input-name">Class / Meeting Name</label>
-              <input type="text" id="subject-input-name" placeholder="e.g. Advance Engineering Math, Robotics, Physics" required autocomplete="off">
-            </div>
-
-            <div class="form-group flex-3">
-              <label for="subject-input-link">Google Meet URL</label>
-              <input type="text" id="subject-input-link" placeholder="https://meet.google.com/abc-defg-hij" required autocomplete="off">
-            </div>
-          </div>
-
-          <div class="form-row align-end-wrap">
-            <div class="form-group">
-              <label>Default Duration</label>
-              <div class="duration-quick-selector">
-                <input type="number" id="subject-input-duration" value="60" min="5" max="360" class="input-duration-box" required>
-                <span class="unit-text">min</span>
-                <div class="chips-group">
-                  <button type="button" class="chip-duration-sm" onclick="setSubjectFormDuration(45)">45m</button>
-                  <button type="button" class="chip-duration-sm active" onclick="setSubjectFormDuration(60)">60m</button>
-                  <button type="button" class="chip-duration-sm" onclick="setSubjectFormDuration(90)">90m</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label>Color Badge</label>
-              <div class="color-picker-circles" id="color-picker-circles">
-                <button type="button" class="color-circle active" data-color="#6366f1" style="background: #6366f1;" title="Indigo"></button>
-                <button type="button" class="color-circle" data-color="#06b6d4" style="background: #06b6d4;" title="Cyan"></button>
-                <button type="button" class="color-circle" data-color="#10b981" style="background: #10b981;" title="Emerald"></button>
-                <button type="button" class="color-circle" data-color="#f59e0b" style="background: #f59e0b;" title="Amber"></button>
-                <button type="button" class="color-circle" data-color="#ec4899" style="background: #ec4899;" title="Rose"></button>
-                <button type="button" class="color-circle" data-color="#8b5cf6" style="background: #8b5cf6;" title="Violet"></button>
-              </div>
-              <input type="hidden" id="subject-input-color" value="#6366f1">
-            </div>
-
-            <div class="form-actions-end">
-              <button type="button" id="btn-cancel-subject-editor" class="btn-secondary">Cancel</button>
-              <button type="submit" id="btn-submit-subject" class="btn-primary">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                <span id="btn-submit-subject-text">Save Class to Directory</span>
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-
-      <!-- Subject Cards Grid -->
-      <div id="subjects-grid" class="subjects-cards-grid">
-        <!-- Rendered dynamically via app.js -->
-      </div>
-    </section>
-
-    <!-- TAB 2: INSTANT RECORD -->
-    <section id="tab-instant" class="tab-content">
-      <div class="instant-card">
-        <div class="instant-header">
-          <div class="instant-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          </div>
-          <div>
-            <h3>Launch Instant Meeting Recording</h3>
-            <p>Paste any Google Meet link to launch the automated recorder hands-free immediately.</p>
-          </div>
-        </div>
-
-        <form id="instant-record-form" class="instant-form">
-          <div class="form-group">
-            <label for="instant-link">Google Meet URL</label>
-            <input type="url" id="instant-link" placeholder="https://meet.google.com/abc-defg-hij" required>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="instant-name">Session Name (Optional)</label>
-              <input type="text" id="instant-name" placeholder="e.g. Ad-hoc Team Sync">
-            </div>
-            <div class="form-group">
-              <label for="instant-duration">Duration (Minutes)</label>
-              <input type="number" id="instant-duration" value="60" min="5" max="300" required>
-            </div>
-          </div>
-
-          <button type="submit" id="btn-start-instant" class="btn-primary btn-lg">
-            <span class="btn-text">Start Automated Recording Now</span>
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <!-- TAB 3: RECORDINGS LIBRARY -->
-    <section id="tab-recordings" class="tab-content">
-      <div class="section-toolbar">
-        <div>
-          <h3>Saved Recordings & Transcripts</h3>
-          <p class="section-subtext" id="storage-dir-display">Storage path: ./backend/recordings</p>
-        </div>
-        <button id="btn-refresh-recordings" class="btn-secondary btn-sm">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-          Refresh
-        </button>
-      </div>
-
-      <div class="recordings-table-wrapper">
-        <table class="recordings-table">
-          <thead>
-            <tr>
-              <th>File Name</th>
-              <th>Type</th>
-              <th>Size</th>
-              <th>Date</th>
-              <th style="text-align: right;">Action</th>
-            </tr>
-          </thead>
-          <tbody id="recordings-list">
-            <!-- Rendered dynamically via app.js -->
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- TAB 4: SETTINGS & ACCOUNT -->
-    <section id="tab-settings" class="tab-content">
-      <div class="settings-grid">
-        <!-- 1. Google Account Connection Card -->
-        <div class="settings-card">
-          <div class="settings-card-header">
-            <div class="settings-icon account-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </div>
-            <div>
-              <h3>Google Account Connection</h3>
-              <p>Connect your Google account so the bot can join school, college, and corporate restricted calls without getting blocked as an anonymous guest.</p>
-            </div>
-          </div>
-
-          <div id="account-status-card" class="account-card-box">
-            <div class="account-card-left">
-              <div class="avatar-large" id="account-card-avatar">G</div>
-              <div>
-                <h4 id="account-card-name">Guest Mode</h4>
-                <p id="account-card-email" class="account-email-text">No Google account logged in</p>
-                <span id="account-card-badge" class="badge-neutral">Guest Mode Active</span>
-              </div>
-            </div>
-            <div class="account-card-right">
-              <button id="btn-login-google" class="btn-primary btn-sm">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
-                Log In via Chrome
-              </button>
-              <button id="btn-import-google" class="btn-secondary btn-sm" title="Import login cookies from your installed Chrome">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
-                Quick Import from Chrome
-              </button>
-              <button id="btn-logout-google" class="btn-secondary btn-sm" style="display: none;" title="Disconnect Google account and switch to guest mode">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-                Log Out
-              </button>
-            </div>
-          </div>
-          <p class="tip-text">💡 <strong>Persistent Profile:</strong> Your Google session is stored safely in <code>backend/bot_profile</code> and persists across computer restarts.</p>
-        </div>
-
-        <!-- 2. Customize When to Leave Meeting Card -->
-        <div class="settings-card">
-          <div class="settings-card-header">
-            <div class="settings-icon leave-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-            </div>
-            <div>
-              <h3>Smart Auto-Leave Rules</h3>
-              <p>Customize exactly when the bot should automatically leave the meeting and finalize recordings.</p>
-            </div>
-          </div>
-
-          <form id="form-autoleave" class="settings-form">
-            <div class="form-group checkbox-group">
-              <label class="switch-control">
-                <input type="checkbox" id="setting-autoleave-enabled" checked>
-                <span class="switch-slider"></span>
-              </label>
-              <span class="switch-label"><strong>Enable Smart Auto-Leave</strong> (Automatically exits call when conditions are met)</span>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="setting-min-participants">Leave when participants drop below:</label>
-                <div class="input-with-unit">
-                  <input type="number" id="setting-min-participants" min="1" max="50" value="2">
-                  <span class="unit-text">attendees</span>
-                </div>
-                <small class="helper-text">e.g. Set to 2 to leave when everyone else has left the meeting.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="setting-grace-period">Grace period before leaving:</label>
-                <div class="input-with-unit">
-                  <input type="number" id="setting-grace-period" min="10" max="600" value="60">
-                  <span class="unit-text">seconds</span>
-                </div>
-                <small class="helper-text">Waits this long to ensure someone didn't just temporarily disconnect.</small>
-              </div>
-            </div>
-
-            <div class="checkbox-options-grid">
-              <label class="checkbox-item">
-                <input type="checkbox" id="setting-leave-on-host-exit" checked>
-                <span><strong>Exit immediately when host ends meeting</strong> (or if bot is removed)</span>
-              </label>
-              <label class="checkbox-item">
-                <input type="checkbox" id="setting-leave-on-max-duration" checked>
-                <span><strong>Enforce scheduled class duration limit</strong></span>
-              </label>
-            </div>
-
-            <button type="submit" class="btn-primary btn-sm">Save Auto-Leave Rules</button>
-          </form>
-        </div>
-
-        <!-- 3. Where to Store the Video Card -->
-        <div class="settings-card">
-          <div class="settings-card-header">
-            <div class="settings-icon folder-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            </div>
-            <div>
-              <h3>Video & File Storage Location</h3>
-              <p>Configure which folder on your computer stores all downloaded videos (.webm), transcripts (.txt), subtitles (.vtt), and attendance (.csv).</p>
-            </div>
-          </div>
-
-          <form id="form-storage-path" class="settings-form">
-            <div class="form-group">
-              <label for="setting-storage-path">Storage Directory Absolute Path</label>
-              <div class="input-with-button">
-                <input type="text" id="setting-storage-path" placeholder="E:\Recording Bot\Record Bot\backend\recordings" required>
-                <button type="submit" class="btn-primary">Apply Path</button>
-              </div>
-              <small class="helper-text">You can point this to any drive or folder (e.g. <code>D:\Lectures\Recordings</code> or <code>C:\Users\yashb\Videos</code>). The directory will be created automatically if it doesn't exist.</small>
-            </div>
-          </form>
-        </div>
-
-        <!-- 4. Bot Preferences Card -->
-        <div class="settings-card">
-          <div class="settings-card-header">
-            <div class="settings-icon bot-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg>
-            </div>
-            <div>
-              <h3>Bot Joining Preferences</h3>
-              <p>Configure how the bot behaves upon entering Google Meet sessions.</p>
-            </div>
-          </div>
-
-          <form id="form-bot-prefs" class="settings-form">
-            <div class="form-group">
-              <label for="setting-bot-name">Guest Display Name (Used if not logged into Google)</label>
-              <input type="text" id="setting-bot-name" value="Meeting Recorder Bot" required>
-            </div>
-
-            <div class="checkbox-options-grid">
-              <label class="checkbox-item">
-                <input type="checkbox" id="setting-mute-mic" checked>
-                <span><strong>Auto-mute microphone on join</strong> (Keeps bot quiet during lectures)</span>
-              </label>
-              <label class="checkbox-item">
-                <input type="checkbox" id="setting-turn-off-cam" checked>
-                <span><strong>Turn off camera on join</strong> (Saves bandwidth & CPU)</span>
-              </label>
-            </div>
-
-            <button type="submit" class="btn-primary btn-sm">Save Preferences</button>
-          </form>
-        </div>
-
-        <!-- 5. Default Browser & Launch Preferences Card -->
-        <div class="settings-card">
-          <div class="settings-card-header">
-            <div class="settings-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            </div>
-            <div>
-              <h3>Default Browser & Launch Settings</h3>
-              <p>Configure which browser runs the dashboard and Google Meet recorder.</p>
-            </div>
-          </div>
-
-          <form id="form-browser-settings" class="settings-form">
-            <div class="form-group checkbox-group">
-              <label class="switch-control">
-                <input type="checkbox" id="setting-auto-open-browser" checked>
-                <span class="switch-slider"></span>
-              </label>
-              <span class="switch-label"><strong>Auto-open Dashboard in Default Browser on startup</strong> (Launches your system's default browser automatically when running the bot)</span>
-            </div>
-
-            <div class="form-group">
-              <label for="setting-browser-engine">Recording Bot Chromium Engine</label>
-              <select id="setting-browser-engine" class="select-styled" style="text-align: left; padding: 10px 14px;">
-                <option value="testing_chrome">Chrome for Testing (Isolated & Optimized for Hands-Free Capture - Recommended)</option>
-                <option value="system_chrome">Default Installed Google Chrome (System Chrome.exe)</option>
-              </select>
-              <small class="helper-text">Select which browser binary Puppeteer uses to join Google Meet and record video tabs.</small>
-            </div>
-
-            <div style="display: flex; gap: 10px; align-items: center; margin-top: 16px;">
-              <button type="submit" class="btn-primary btn-sm">Save Browser Settings</button>
-              <button type="button" id="btn-test-open-browser" class="btn-secondary btn-sm">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
-                Open in Default Browser Now
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- 6. Auto-Rejoin & Failure Retries Card -->
-        <div class="settings-card">
-          <div class="settings-card-header">
-            <div class="settings-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-            </div>
-            <div>
-              <h3>Auto-Rejoin & Failure Retries</h3>
-              <p>Configure automatic rejoin attempts if joining class fails or if Google Meet disconnects mid-session.</p>
-            </div>
-          </div>
-
-          <form id="form-rejoin-settings" class="settings-form">
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="setting-rejoin-retries">Max Retry Attempts</label>
-                <input type="number" id="setting-rejoin-retries" min="1" max="10" value="3" required>
-                <small class="helper-text">Default: 3 retries. Bot automatically attempts to rejoin before giving up.</small>
-              </div>
-              <div class="form-group">
-                <label for="setting-rejoin-delay">Retry Interval (Seconds)</label>
-                <input type="number" id="setting-rejoin-delay" min="3" max="120" value="10" required>
-                <small class="helper-text">Wait time between consecutive retry attempts.</small>
-              </div>
-            </div>
-
-            <div class="form-group checkbox-group">
-              <label class="switch-control">
-                <input type="checkbox" id="setting-auto-rejoin-disconnect" checked>
-                <span class="switch-slider"></span>
-              </label>
-              <span class="switch-label"><strong>Auto-rejoin on unexpected disconnect</strong> (If the Meet call drops or network flickers mid-class, automatically reconnect)</span>
-            </div>
-
-            <div class="form-group">
-              <label for="setting-max-lobby-wait">Host Admission Wait Timeout (Minutes)</label>
-              <input type="number" id="setting-max-lobby-wait" min="1" max="60" value="15" required>
-              <small class="helper-text">Bot will wait patiently in the lobby for the teacher/host to admit it before timing out. Recording strictly starts only after being admitted.</small>
-            </div>
-
-            <button type="submit" class="btn-primary btn-sm">Save Rejoin Settings</button>
-          </form>
-        </div>
-
-        <!-- 7. Windows Auto-Startup on PC Boot Card -->
-        <div class="settings-card">
-          <div class="settings-card-header">
-            <div class="settings-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            </div>
-            <div>
-              <h3>Windows Auto-Startup on Boot</h3>
-              <p>Automatically launch the recorder bot daemon silently in the background whenever your PC starts up.</p>
-            </div>
-          </div>
-
-          <div class="settings-form">
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
-              <div>
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                  <strong style="font-size: 14px;">Windows Startup Status:</strong>
-                  <span id="startup-status-badge" class="badge-neutral">Checking...</span>
-                </div>
-                <small id="startup-status-desc" class="helper-text" style="margin: 0;">Checking Windows startup configuration...</small>
-              </div>
-              <button type="button" id="btn-toggle-startup" class="btn-primary btn-sm" style="min-width: 150px;">
-                Enable Auto-Start
-              </button>
-            </div>
-            <p class="tip-text" style="margin-top: 14px;">
-              💡 <strong>One-Click Startup:</strong> When enabled, the bot runs quietly in the background on PC boot with zero console windows. All scheduled classes in your timetable are monitored and recorded hands-free. You can also double-click <code>Google Meet Recorder.exe</code> or <code>START.bat</code> in the project folder anytime.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-    <!-- STREAMLINED CLUTTER-FREE SCHEDULE CLASS MODAL -->
+  <!-- STREAMLINED SCHEDULE CLASS MODAL -->
   <div id="class-modal" class="modal-backdrop" style="display: none;">
     <div class="modal-window modal-window-clean">
       <div class="modal-header">
         <div class="modal-title-wrapper">
           <div class="modal-title-icon" id="modal-title-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           </div>
           <div>
             <h3 id="modal-title">Schedule a Class</h3>
             <span id="modal-subtitle" class="modal-subtitle">Select class, choose day and time, and set duration</span>
           </div>
         </div>
-        <button id="btn-close-modal" class="btn-close" title="Close window">&times;</button>
+        <button id="btn-close-modal" class="btn-close" type="button" title="Close window">&times;</button>
       </div>
 
       <form id="class-form">
         <input type="hidden" id="class-id">
 
-        <!-- 1. Quick-Select from Catalog or Custom -->
+        <!-- Quick-Select from Catalog -->
         <div class="form-group">
           <div class="label-with-hint">
-            <label for="schedule-class-select">1. Quick-Select Saved Class Variety</label>
+            <label for="schedule-class-select">Quick-Select Saved Class</label>
             <a href="javascript:void(0)" id="btn-modal-manage-classes" class="field-link-action">
-              📚 Manage / Add Varieties in Catalog
+              Manage Catalog
             </a>
           </div>
           <select id="schedule-class-select" class="select-styled-lg">
-            <!-- Populated dynamically: Advance Engineering Math, Robotics, etc. -->
+            <!-- Populated dynamically -->
           </select>
         </div>
 
-        <!-- 2. Class Name & Google Meet Link (Always Visible & Editable) -->
+        <!-- Class Name & Meeting URL -->
         <div class="form-row">
           <div class="form-group flex-2">
             <label for="class-name">Class / Meeting Name <span class="required-star">*</span></label>
@@ -666,70 +757,47 @@
             <div class="label-with-hint">
               <label for="class-link">Google Meet URL <span class="required-star">*</span></label>
               <div class="link-quick-actions">
-                <button type="button" id="btn-paste-link" class="btn-link-action" title="Paste from clipboard">📋 Paste</button>
-                <a id="schedule-link-test-btn" href="#" target="_blank" class="btn-link-action" title="Test link in new tab">🔗 Test Link</a>
+                <button type="button" id="btn-paste-link" class="btn-link-action" title="Paste from clipboard">Paste</button>
+                <a id="schedule-link-test-btn" href="#" target="_blank" class="btn-link-action" title="Test link in new tab">Test Link</a>
               </div>
             </div>
             <input type="text" id="class-link" class="input-styled-lg" placeholder="https://meet.google.com/abc-defg-hij" required autocomplete="off">
           </div>
         </div>
 
-        <!-- 3. Select Weekday(s) -->
+        <!-- Weekday(s) -->
         <div class="form-group">
           <div class="label-with-hint">
-            <label>2. Select Day(s) of Week <span class="required-star">*</span></label>
+            <label>Day(s) of Week <span class="required-star">*</span></label>
             <div class="day-quick-presets">
               <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('today')">Today</button>
-              <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('weekdays')">Mon - Fri</button>
-              <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('mwf')">Mon, Wed, Fri</button>
-              <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('tts')">Tue, Thu, Sat</button>
+              <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('weekdays')">Mon–Fri</button>
+              <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('mwf')">MWF</button>
+              <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('tts')">TTS</button>
               <button type="button" class="btn-preset-sm" onclick="setScheduleDaysPreset('all')">Everyday</button>
             </div>
           </div>
           <div class="day-selector-pills">
-            <label class="day-select-pill">
-              <input type="checkbox" name="sched_day" value="mon">
-              <span>Mon</span>
-            </label>
-            <label class="day-select-pill">
-              <input type="checkbox" name="sched_day" value="tue">
-              <span>Tue</span>
-            </label>
-            <label class="day-select-pill">
-              <input type="checkbox" name="sched_day" value="wed">
-              <span>Wed</span>
-            </label>
-            <label class="day-select-pill">
-              <input type="checkbox" name="sched_day" value="thu">
-              <span>Thu</span>
-            </label>
-            <label class="day-select-pill">
-              <input type="checkbox" name="sched_day" value="fri">
-              <span>Fri</span>
-            </label>
-            <label class="day-select-pill">
-              <input type="checkbox" name="sched_day" value="sat">
-              <span>Sat</span>
-            </label>
-            <label class="day-select-pill">
-              <input type="checkbox" name="sched_day" value="sun">
-              <span>Sun</span>
-            </label>
+            <label class="day-select-pill"><input type="checkbox" name="sched_day" value="mon"><span>Mon</span></label>
+            <label class="day-select-pill"><input type="checkbox" name="sched_day" value="tue"><span>Tue</span></label>
+            <label class="day-select-pill"><input type="checkbox" name="sched_day" value="wed"><span>Wed</span></label>
+            <label class="day-select-pill"><input type="checkbox" name="sched_day" value="thu"><span>Thu</span></label>
+            <label class="day-select-pill"><input type="checkbox" name="sched_day" value="fri"><span>Fri</span></label>
+            <label class="day-select-pill"><input type="checkbox" name="sched_day" value="sat"><span>Sat</span></label>
+            <label class="day-select-pill"><input type="checkbox" name="sched_day" value="sun"><span>Sun</span></label>
           </div>
         </div>
 
-        <!-- 3 & 4. Select Meeting Time Window (Class Start Time & Class End Time with AM/PM) -->
+        <!-- Start Time & End Time -->
         <div class="form-row time-duration-row">
-          <!-- 3. Class Start Time -->
           <div class="form-group flex-1">
             <div class="label-with-hint">
-              <label>3. Class Start Time</label>
-              <span class="tz-badge-subtle">🇮🇳 IST</span>
+              <label>Start Time</label>
+              <span class="tz-badge-subtle">IST</span>
             </div>
 
             <div class="time-picker-cluster-card">
               <div class="time-inputs-cluster">
-                <!-- Start Hour -->
                 <div class="time-unit-col flex-1">
                   <select id="start-time-hour" class="select-time-unit">
                     <option value="01">01</option>
@@ -750,7 +818,6 @@
 
                 <span class="time-unit-colon">:</span>
 
-                <!-- Start Minute -->
                 <div class="time-unit-col flex-1">
                   <select id="start-time-minute" class="select-time-unit">
                     <option value="00" selected>00</option>
@@ -769,7 +836,6 @@
                   <span class="unit-sublabel">Min</span>
                 </div>
 
-                <!-- Start AM / PM Selector -->
                 <div class="time-unit-col">
                   <div class="ampm-toggle-cluster" id="start-ampm-cluster">
                     <button type="button" class="btn-ampm-toggle active" id="btn-start-am" onclick="setStartAmPm('AM')">AM</button>
@@ -782,7 +848,6 @@
               <input type="hidden" id="schedule-time-native" value="10:00">
               <input type="hidden" id="start-time-ampm" value="AM">
 
-              <!-- Quick Start Time Chips -->
               <div class="time-quick-chips">
                 <button type="button" class="chip-time" onclick="setScheduleTime('09:00')">09:00 AM</button>
                 <button type="button" class="chip-time active" onclick="setScheduleTime('10:00')">10:00 AM</button>
@@ -794,16 +859,14 @@
             </div>
           </div>
 
-          <!-- 4. Class End Time -->
           <div class="form-group flex-1">
             <div class="label-with-hint">
-              <label>4. Class End Time</label>
-              <span class="tz-badge-subtle">🇮🇳 IST</span>
+              <label>End Time</label>
+              <span class="tz-badge-subtle" id="schedule-duration-badge">90 min</span>
             </div>
 
             <div class="time-picker-cluster-card">
               <div class="time-inputs-cluster">
-                <!-- End Hour -->
                 <div class="time-unit-col flex-1">
                   <select id="end-time-hour" class="select-time-unit">
                     <option value="01">01</option>
@@ -824,7 +887,6 @@
 
                 <span class="time-unit-colon">:</span>
 
-                <!-- End Minute -->
                 <div class="time-unit-col flex-1">
                   <select id="end-time-minute" class="select-time-unit">
                     <option value="00">00</option>
@@ -843,7 +905,6 @@
                   <span class="unit-sublabel">Min</span>
                 </div>
 
-                <!-- End AM / PM Selector -->
                 <div class="time-unit-col">
                   <div class="ampm-toggle-cluster" id="end-ampm-cluster">
                     <button type="button" class="btn-ampm-toggle active" id="btn-end-am" onclick="setEndAmPm('AM')">AM</button>
@@ -857,7 +918,6 @@
               <input type="hidden" id="end-time-ampm" value="AM">
               <input type="hidden" id="schedule-duration-input" value="90">
 
-              <!-- Quick End Time Chips -->
               <div class="time-quick-chips">
                 <button type="button" class="chip-endtime" onclick="setScheduleEndTime('10:50')">10:50 AM</button>
                 <button type="button" class="chip-endtime" onclick="setScheduleEndTime('11:00')">11:00 AM</button>
@@ -870,17 +930,15 @@
           </div>
         </div>
 
-        <!-- 5. When to Leave the Meeting Condition -->
+        <!-- Leave Condition -->
         <div class="form-group leave-options-group">
-          <label style="margin-bottom: 6px; display: block; font-weight: 700; color: var(--text-bright);">5. When Should the Bot Leave the Meeting?</label>
-          
+          <label class="group-section-label">When should the bot leave?</label>
+
           <div class="leave-condition-radios">
             <label class="radio-card active" id="label-leave-both" onclick="setLeaveCondition('both')">
               <input type="radio" name="sched_leave_condition" value="both" checked>
               <div class="radio-card-content">
-                <div class="radio-card-title">
-                  <strong>Whichever Happens First (Recommended)</strong>
-                </div>
+                <div class="radio-card-title"><strong>Whichever Happens First (Recommended)</strong></div>
                 <small class="radio-card-desc">Leave if participants drop below threshold OR when Class End Time is reached.</small>
               </div>
             </label>
@@ -888,28 +946,23 @@
             <label class="radio-card" id="label-leave-participants" onclick="setLeaveCondition('participants')">
               <input type="radio" name="sched_leave_condition" value="participants">
               <div class="radio-card-content">
-                <div class="radio-card-title">
-                  <strong>When Participants Drop Below Threshold</strong>
-                </div>
-                <small class="radio-card-desc">Leave as soon as class ends early and students/professor start leaving.</small>
+                <div class="radio-card-title"><strong>When Participants Drop Below Threshold</strong></div>
+                <small class="radio-card-desc">Leave as soon as class ends early and attendees start leaving.</small>
               </div>
             </label>
 
             <label class="radio-card" id="label-leave-endtime" onclick="setLeaveCondition('endTime')">
               <input type="radio" name="sched_leave_condition" value="endTime">
               <div class="radio-card-content">
-                <div class="radio-card-title">
-                  <strong>Strictly at Class End Time</strong>
-                </div>
-                <small class="radio-card-desc">Stay in the meeting until the scheduled Class End Time.</small>
+                <div class="radio-card-title"><strong>Strictly at Class End Time</strong></div>
+                <small class="radio-card-desc">Stay in the meeting until the scheduled end time.</small>
               </div>
             </label>
           </div>
 
-          <!-- Participant Threshold Setting (e.g. less than 5 or 6 people) -->
           <div class="participant-threshold-box" id="participant-threshold-box">
             <div class="threshold-header">
-              <label for="schedule-min-participants">Leave when fewer than this many people remain in the meeting:</label>
+              <label for="schedule-min-participants">Leave when fewer than this many people remain:</label>
               <div class="threshold-input-wrap">
                 <input type="number" id="schedule-min-participants" value="5" min="1" max="50" class="input-threshold-number">
                 <span class="unit-text">people</span>
@@ -918,33 +971,35 @@
 
             <div class="threshold-quick-chips">
               <span class="chips-label">Quick select:</span>
-              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(3)">3 people</button>
-              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(4)">4 people</button>
-              <button type="button" class="chip-threshold active" onclick="setLeaveParticipantThreshold(5)">5 people</button>
-              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(6)">6 people</button>
-              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(8)">8 people</button>
-              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(10)">10 people</button>
+              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(3)">3</button>
+              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(4)">4</button>
+              <button type="button" class="chip-threshold active" onclick="setLeaveParticipantThreshold(5)">5</button>
+              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(6)">6</button>
+              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(8)">8</button>
+              <button type="button" class="chip-threshold" onclick="setLeaveParticipantThreshold(10)">10</button>
             </div>
-            <small class="helper-text" style="margin-top: 8px; display: block; color: var(--text-dim);">
-              🚪 If students leave early and only <strong>5 or fewer people</strong> remain, the bot will auto-leave after a brief grace period.
+            <small id="threshold-helper-text" class="helper-text">
+              If students leave early and only <strong>5 or fewer people</strong> remain, the bot will auto-leave after a brief grace period.
             </small>
           </div>
         </div>
 
-        <!-- Dynamic Live Summary Card -->
+        <!-- Live Summary Card -->
         <div class="schedule-summary-card">
-          <div class="summary-icon">⏰</div>
+          <div class="summary-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
           <div class="summary-details">
             <span class="summary-title" id="sched-preview-title">Advance Engineering Math</span>
             <span class="summary-sub" id="sched-preview-timing">Every Mon, Wed, Fri at 10:00 AM IST (60 mins)</span>
           </div>
         </div>
 
-        <!-- Options: Sync to Catalog & Enable automated recording -->
+        <!-- Options Row -->
         <div class="modal-options-row">
           <label class="checkbox-item" title="Remember this class and link in your Class Variety Catalog for future use">
             <input type="checkbox" id="class-sync-catalog" checked>
-            <span>Save / update in Class Variety Catalog</span>
+            <span>Save / update in Class Catalog</span>
           </label>
 
           <label class="switch-control-wrap" title="Enable automated recording for this class">
@@ -970,6 +1025,87 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container"></div>
 
+  <!-- FaceTime / QuickTime-style Live Meeting Viewer & Remote Control Dock -->
+  <div id="live-viewer-overlay" class="live-viewer-overlay" role="dialog" aria-modal="true" aria-label="Live Meeting Viewer">
+    <div class="live-viewer-shell">
+      <div class="live-viewer-header">
+        <div class="live-viewer-title-group">
+          <span id="live-viewer-pill" class="live-viewer-pill idle">
+            <span class="live-pulse"></span>
+            <span id="live-viewer-pill-text">NO SESSION</span>
+          </span>
+          <div class="live-viewer-title-meta">
+            <span class="live-viewer-title">Live Meeting Monitor</span>
+            <span class="live-viewer-sep" aria-hidden="true">·</span>
+            <span id="live-viewer-platform" class="live-viewer-platform">Idle</span>
+          </div>
+        </div>
+        <div class="live-viewer-header-actions">
+          <button id="live-viewer-fullscreen" class="live-viewer-close" type="button" title="Full Screen (F)" aria-label="Toggle full screen">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+          <button id="live-viewer-close" class="live-viewer-close" type="button" title="Close (Esc)" aria-label="Close live viewer">&times;</button>
+        </div>
+      </div>
+
+      <div id="live-viewer-stage" class="live-viewer-stage">
+        <img id="live-viewer-img" alt="Live meeting stream preview" />
+        <button id="live-viewer-exit-fs" class="live-viewer-exit-fs" type="button" title="Exit Full Screen (Esc / F)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span>Exit Full Screen</span>
+        </button>
+        <div id="live-viewer-placeholder" class="live-viewer-placeholder">
+          <div class="placeholder-icon-ring">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2.5"/></svg>
+          </div>
+          <h3>No active meeting stream</h3>
+          <p>When a scheduled or instant recording starts, watch it live here and control mic, camera, and captions directly.</p>
+        </div>
+      </div>
+
+      <div class="live-viewer-dock-wrap">
+        <div class="live-control-dock">
+          <div class="dock-group">
+            <button id="lv-btn-mic" class="dock-btn" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <span id="lv-mic-label">Mic Off</span>
+            </button>
+
+            <button id="lv-btn-cam" class="dock-btn" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2.5"/></svg>
+              <span id="lv-cam-label">Cam Off</span>
+            </button>
+
+            <button id="lv-btn-captions" class="dock-btn" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M7 12h3M14 12h3M7 15h6"/></svg>
+              <span id="lv-captions-label">Captions Off</span>
+            </button>
+          </div>
+
+          <span class="dock-divider" aria-hidden="true"></span>
+
+          <div class="dock-group">
+            <button id="lv-btn-focus" class="dock-btn" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              <span>Open Window</span>
+            </button>
+          </div>
+
+          <span class="dock-divider" aria-hidden="true"></span>
+
+          <div class="dock-group">
+            <button id="lv-btn-stop" class="dock-btn dock-stop" type="button" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+              <span>Stop &amp; Save</span>
+            </button>
+          </div>
+        </div>
+        <div id="live-viewer-status-line" class="live-viewer-status-line">Ready</div>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
+  <script src="liveViewer.js"></script>
 </body>
 </html>

@@ -40,6 +40,10 @@ const PLATFORM_DEFINITIONS = {
         'button[aria-label*="camera" i]',
         'button[aria-label*="video" i]',
       ],
+      moreOptionsButtons: [
+        'button[data-promo-anchor-id="aGHX8e"]',
+        'button[aria-label*="More options" i]',
+      ],
       nameInputs: [
         'input[type="text"][placeholder*="name" i]',
         'input[aria-label*="Your name" i]',

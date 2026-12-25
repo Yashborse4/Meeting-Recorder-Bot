@@ -7,19 +7,149 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const config = require('../config');
+const { notifyDesktop } = require('../utils/notifier');
 
-let cachedFfmpegFound = false;
+const cachedBinaryPaths = { ffmpeg: null, ffprobe: null };
+const cachedBinaryFound = { ffmpeg: false, ffprobe: false };
+let cachedHevcEncoder = null;
 
-function isFfmpegAvailable() {
-  if (cachedFfmpegFound) return true;
+const LOW_DISK_WARNING_MB = 1024; // 1 GB minimum recommended free space
+
+/**
+ * Detects the best available HEVC encoder (hardware NVENC/QSV/AMF first, CPU libx265 fallback).
+ * @returns {{ codec: string, args: string[], isHardware: boolean }}
+ */
+function detectBestHevcEncoder() {
+  if (cachedHevcEncoder) return cachedHevcEncoder;
+  const ffmpegBin = resolveBinaryPath('ffmpeg');
+  let encodersOut = '';
   try {
-    const res = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore', timeout: 5000 });
+    const res = spawnSync(ffmpegBin, ['-hide_banner', '-encoders'], {
+      encoding: 'utf-8',
+      timeout: 5000,
+      windowsHide: true,
+    });
+    if (res.status === 0 && res.stdout) encodersOut = res.stdout;
+  } catch {}
+
+  const candidates = [
+    {
+      codec: 'hevc_nvenc',
+      isHardware: true,
+      args: ['-c:v', 'hevc_nvenc', '-preset', 'p5', '-cq', '25', '-b:v', '0'],
+    },
+    {
+      codec: 'hevc_qsv',
+      isHardware: true,
+      args: ['-c:v', 'hevc_qsv', '-preset', 'medium', '-global_quality', '25'],
+    },
+    {
+      codec: 'hevc_amf',
+      isHardware: true,
+      args: ['-c:v', 'hevc_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', '24', '-qp_p', '26'],
+    },
+  ];
+
+  // Probe each candidate quickly with a 0.1s null test to ensure driver/hardware actually works
+  for (const cand of candidates) {
+    if (!encodersOut.includes(cand.codec)) continue;
+    try {
+      const test = spawnSync(
+        ffmpegBin,
+        ['-v', 'error', '-f', 'lavfi', '-i', 'nullsrc=s=128x128:d=0.1', ...cand.args, '-f', 'null', '-'],
+        { timeout: 6000, windowsHide: true }
+      );
+      if (test.status === 0) {
+        console.log(`[PostProcess] Hardware HEVC encoder detected: ${cand.codec}`);
+        cachedHevcEncoder = cand;
+        return cand;
+      }
+    } catch {}
+  }
+
+  cachedHevcEncoder = {
+    codec: 'libx265',
+    isHardware: false,
+    args: ['-c:v', 'libx265', '-preset', 'medium', '-crf', '24'],
+  };
+  return cachedHevcEncoder;
+}
+
+/**
+ * Checks whether targetDir has at least `minMB` free space.
+ * @param {string} targetDir
+ * @param {number} [minMB]
+ * @returns {{ ok: boolean, low: boolean, freeMB: number|null, freeGB: number|null, error?: string }}
+ */
+function checkLowDiskSpace(targetDir, minMB = LOW_DISK_WARNING_MB) {
+  const health = getDiskHealth(targetDir);
+  if (!health.ok) return { ok: false, low: true, freeMB: null, freeGB: null, error: health.error };
+  const low = typeof health.freeMB === 'number' && health.freeMB < minMB;
+  return {
+    ok: true,
+    low,
+    freeMB: health.freeMB,
+    freeGB: health.freeGB,
+  };
+}
+
+/**
+ * Resolves ffmpeg / ffprobe binary path, preferring bundled binaries over system PATH:
+ *   1. backend/ffmpeg/<bin>.exe (or backend/ffmpeg/bin/<bin>.exe)
+ *   2. <EXTENSION_ROOT>/ffmpeg/<bin>.exe
+ *   3. System PATH fallback
+ */
+function resolveBinaryPath(name) {
+  if (cachedBinaryPaths[name] && (cachedBinaryPaths[name] === name || fs.existsSync(cachedBinaryPaths[name]))) {
+    return cachedBinaryPaths[name];
+  }
+  const exe = process.platform === 'win32' ? `${name}.exe` : name;
+  const candidates = [
+    path.join(config.ROOT_DIR, 'ffmpeg', exe),
+    path.join(config.ROOT_DIR, 'ffmpeg', 'bin', exe),
+    path.join(config.EXTENSION_ROOT, 'ffmpeg', exe),
+    path.join(config.EXTENSION_ROOT, 'ffmpeg', 'bin', exe),
+  ];
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      cachedBinaryPaths[name] = candidate;
+      return candidate;
+    }
+  }
+
+  cachedBinaryPaths[name] = name;
+  return name;
+}
+
+function isBinaryAvailable(name) {
+  if (cachedBinaryFound[name]) return true;
+  const binPath = resolveBinaryPath(name);
+  try {
+    const res = spawnSync(binPath, ['-version'], { stdio: 'ignore', timeout: 5000, windowsHide: true });
     if (res.status === 0) {
-      cachedFfmpegFound = true;
+      cachedBinaryFound[name] = true;
       return true;
     }
   } catch {}
   return false;
+}
+
+function isFfmpegAvailable() {
+  return isBinaryAvailable('ffmpeg');
+}
+
+function getFfmpegDiagnostics() {
+  const ffmpegPath = resolveBinaryPath('ffmpeg');
+  const ffprobePath = resolveBinaryPath('ffprobe');
+  return {
+    ffmpegAvailable: isBinaryAvailable('ffmpeg'),
+    ffprobeAvailable: isBinaryAvailable('ffprobe'),
+    ffmpegPath,
+    ffprobePath,
+    bundled: ffmpegPath !== 'ffmpeg' && fs.existsSync(ffmpegPath),
+  };
 }
 
 function getDiskHealth(targetDir) {
@@ -112,16 +242,21 @@ function processRecording(downloadDir, filename, mode = 'compress-mp4') {
     } else if (mode === 'compress-hevc') {
       outputName = `${baseName}.hevc.mp4`;
       useAtomicPart = true;
+      const disk = checkLowDiskSpace(downloadDir);
+      if (disk.ok && disk.low) {
+        const msg = `Low disk space (${disk.freeMB} MB free). Skipping HEVC compression for ${safeName}.`;
+        console.warn(`[PostProcess] ${msg}`);
+        notifyDesktop('Low Disk Space', msg);
+        const err = new Error(msg);
+        err.status = 507;
+        return reject(err);
+      }
+      const enc = detectBestHevcEncoder();
       args = [
         '-y',
         '-i',
         inputPath,
-        '-c:v',
-        'libx265',
-        '-preset',
-        'medium',
-        '-crf',
-        '26',
+        ...enc.args,
         '-pix_fmt',
         'yuv420p',
         '-colorspace',
@@ -135,7 +270,7 @@ function processRecording(downloadDir, filename, mode = 'compress-mp4') {
         '-c:a',
         'aac',
         '-b:a',
-        '96k',
+        '128k',
         '-movflags',
         '+faststart',
       ];
@@ -173,7 +308,8 @@ function processRecording(downloadDir, filename, mode = 'compress-mp4') {
     const writePath = useAtomicPart ? `${finalOutputPath}.part.mp4` : finalOutputPath;
     args.push(writePath);
 
-    const proc = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const ffmpegBin = resolveBinaryPath('ffmpeg');
+    const proc = spawn(ffmpegBin, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     let stderrTail = '';
     proc.stderr.on('data', (chunk) => {
       stderrTail = (stderrTail + chunk.toString()).slice(-1000);
@@ -230,8 +366,9 @@ function hasValidHevcOutput(downloadDir, webmFilename) {
 
 function probeMediaInfo(filePath) {
   try {
+    const ffprobeBin = resolveBinaryPath('ffprobe');
     const res = spawnSync(
-      'ffprobe',
+      ffprobeBin,
       [
         '-v',
         'error',
@@ -241,7 +378,7 @@ function probeMediaInfo(filePath) {
         '-show_streams',
         filePath,
       ],
-      { encoding: 'utf-8', timeout: 15_000 }
+      { encoding: 'utf-8', timeout: 15_000, windowsHide: true }
     );
     if (res.status !== 0 || !res.stdout) return null;
     const parsed = JSON.parse(res.stdout);
@@ -443,9 +580,95 @@ function scanAndQueuePendingDirs(dirs = []) {
   return queued;
 }
 
+function isCompressionActive() {
+  return Boolean(isProcessingQueue || compressionQueue.length > 0);
+}
+
+/**
+ * Losslessly concatenates multiple recording segments (e.g. Part 1 + Part 2) into one file.
+ * @param {string} downloadDir
+ * @param {string[]} filenames
+ * @param {string} outputFilename
+ * @returns {Promise<{ ok: boolean, output: string, outputPath: string, sizeBytes: number }>}
+ */
+function mergeVideoSegments(downloadDir, filenames, outputFilename) {
+  return new Promise((resolve, reject) => {
+    if (!isFfmpegAvailable()) {
+      return reject(new Error('ffmpeg is not available.'));
+    }
+    if (!Array.isArray(filenames) || filenames.length < 2) {
+      return reject(new Error('At least 2 video files are required to merge.'));
+    }
+    const safePaths = filenames.map((f) => path.join(downloadDir, path.basename(String(f || ''))));
+    for (const p of safePaths) {
+      if (!fs.existsSync(p)) {
+        return reject(new Error(`Segment not found: ${path.basename(p)}`));
+      }
+    }
+
+    const safeOutName = path.basename(String(outputFilename || `merged-${Date.now()}.mp4`));
+    const finalOut = path.join(downloadDir, safeOutName);
+    const listFile = path.join(downloadDir, `.concat-${Date.now()}.txt`);
+    const listContent = safePaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n');
+    fs.writeFileSync(listFile, listContent, 'utf-8');
+
+    const ffmpegBin = resolveBinaryPath('ffmpeg');
+    const proc = spawn(
+      ffmpegBin,
+      ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', '-movflags', '+faststart', finalOut],
+      { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
+    );
+    let stderrTail = '';
+    proc.stderr.on('data', (chunk) => {
+      stderrTail = (stderrTail + chunk.toString()).slice(-1000);
+    });
+    proc.on('error', (err) => {
+      try { fs.unlinkSync(listFile); } catch {}
+      reject(err);
+    });
+    proc.on('close', (code) => {
+      try { fs.unlinkSync(listFile); } catch {}
+      if (code !== 0 || !fs.existsSync(finalOut) || fs.statSync(finalOut).size === 0) {
+        return reject(new Error(`ffmpeg concat failed (code ${code}): ${stderrTail.trim()}`));
+      }
+      resolve({
+        ok: true,
+        output: safeOutName,
+        outputPath: finalOut,
+        sizeBytes: fs.statSync(finalOut).size,
+      });
+    });
+  });
+}
+
+/**
+ * Checks if a recorded video file has an audio stream (flags silent/no-audio captures early).
+ * @param {string} filePath
+ * @returns {{ hasVideo: boolean, hasAudio: boolean, duration: number, warning: string|null }}
+ */
+function checkRecordingAudioHealth(filePath) {
+  const info = probeMediaInfo(filePath);
+  if (!info) {
+    return { hasVideo: false, hasAudio: false, duration: 0, warning: 'Could not probe media file.' };
+  }
+  const warning = !info.hasAudio
+    ? 'Recording has NO audio stream — check tab audio / browser capture.'
+    : info.duration < 2
+      ? 'Recording is shorter than 2 seconds.'
+      : null;
+  if (warning) {
+    console.warn(`[PostProcess] Audio/media warning for ${path.basename(filePath)}: ${warning}`);
+  }
+  return { ...info, warning };
+}
+
 module.exports = {
+  resolveBinaryPath,
   isFfmpegAvailable,
+  getFfmpegDiagnostics,
+  detectBestHevcEncoder,
   getDiskHealth,
+  checkLowDiskSpace,
   runRetentionCleanup,
   processRecording,
   verifyConvertedVideo,
@@ -454,4 +677,7 @@ module.exports = {
   enqueueHevcCompression,
   scanAndQueuePendingWebm,
   scanAndQueuePendingDirs,
+  isCompressionActive,
+  mergeVideoSegments,
+  checkRecordingAudioHealth,
 };

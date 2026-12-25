@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer');
 const config = require('../config');
+const { getSettings } = require('../models/settingsModel');
 
 const STALE_LOCK_FILES = ['SingletonLock', 'SingletonCookie', 'SingletonSocket'];
 
@@ -114,6 +115,16 @@ async function createBrowser(options = {}) {
 
   if (!args.some((a) => a.startsWith('--disable-blink-features='))) {
     args.push('--disable-blink-features=AutomationControlled');
+  }
+
+  // Launch Chrome off-screen in the background so it doesn't interrupt the user's screen
+  // while keeping GPU compositor active for chrome.tabCapture & Live View screenshots.
+  const settings = getSettings();
+  const runInBackground =
+    options.background !== undefined ? Boolean(options.background) : settings.runBrowserInBackground !== false;
+  if (runInBackground) {
+    args.push('--window-position=-32000,-32000', '--window-size=1280,820');
+    console.log('[BrowserService] Launching Chrome in background off-screen mode.');
   }
 
   if (options.additionalArgs && Array.isArray(options.additionalArgs)) {

@@ -3,6 +3,9 @@
  * CLI runner and module export for the Google Meet Recording Bot
  */
 
+const { initFileLogger } = require('./utils/logger');
+initFileLogger('cli');
+
 const { MeetRecorderBot } = require('./services/meetBot');
 const config = require('./config');
 
@@ -26,9 +29,8 @@ async function main() {
     await bot.launch();
     await bot.joinMeeting(meetingUrl);
 
-    // Wait 3 seconds inside call before triggering capture
-    await new Promise((r) => setTimeout(r, 3000));
-    await bot.startRecording();
+    // Trigger recording immediately once admission is confirmed inside the call
+    await bot.startRecording(durationMinutes);
 
     console.log(`\n[Bot] Recording active for ${durationMinutes} minutes. Keep this window running...\n`);
     await new Promise((r) => setTimeout(r, durationMinutes * 60 * 1000));

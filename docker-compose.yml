@@ -1,0 +1,28 @@
+services:
+  meetrecord-pro:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: meetrecord-pro
+    restart: unless-stopped
+    shm_size: "2gb" # Essential for Chromium stability on Linux containers
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - TZ=Asia/Kolkata
+      - DATA_DIR=/data
+      - CHROME_PATH=/usr/bin/chromium
+      - DISPLAY=:99
+    volumes:
+      - meetrecord_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  meetrecord_data:
+    driver: local

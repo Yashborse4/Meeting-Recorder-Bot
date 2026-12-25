@@ -3,9 +3,12 @@
  * Controller handling manual session triggers, stopping recordings, and media file management
  */
 
+const fs = require('fs');
 const schedulerService = require('../services/schedulerService');
 const recordingModel = require('../models/recordingModel');
 const { isSupportedMeetingUrl } = require('../services/platformAdapter');
+const { mergeVideoSegments } = require('../services/postProcessService');
+const { getLogPaths } = require('../utils/logger');
 const config = require('../config');
 
 /**
@@ -37,7 +40,8 @@ async function startRecording(req, res) {
  */
 async function stopRecording(req, res) {
   try {
-    const result = await schedulerService.stopActiveSession();
+    const leaveMeeting = req.body?.leaveMeeting !== false;
+    const result = await schedulerService.stopActiveSession({ leaveMeeting });
     res.json(result);
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -132,8 +136,9 @@ async function performLiveAction(req, res) {
     } else if (action === 'focus-window') {
       state = await bot.focusBrowserWindow();
     } else if (action === 'stop') {
-      const result = await schedulerService.stopActiveSession();
-      return res.json({ ok: true, action, result });
+      const leaveMeeting = req.body?.leaveMeeting !== false;
+      const result = await schedulerService.stopActiveSession({ leaveMeeting });
+      return res.json({ ok: true, action, leaveMeeting, result });
     } else {
       return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
     }
@@ -143,12 +148,60 @@ async function performLiveAction(req, res) {
   }
 }
 
+async function resumeRecording(_req, res) {
+  try {
+    const result = await schedulerService.resumeActiveSession();
+    res.json(result);
+  } catch (err) {
+    res.status(409).json({ ok: false, error: err.message });
+  }
+}
+
+async function mergeRecordings(req, res) {
+  const { files, outputFilename } = req.body || {};
+  if (!Array.isArray(files) || files.length < 2) {
+    return res.status(400).json({ ok: false, error: 'Provide at least 2 video files to merge.' });
+  }
+  try {
+    const downloadDir = config.getDownloadDir();
+    const result = await mergeVideoSegments(downloadDir, files, outputFilename);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+}
+
+function getRecentLogs(req, res) {
+  try {
+    const type = req.query.type === 'error' ? 'error' : 'app';
+    const limit = Math.min(500, Math.max(20, parseInt(req.query.lines || '150', 10) || 150));
+    const paths = getLogPaths();
+    const target = type === 'error' ? paths.errorLogPath : paths.appLogPath;
+    if (!fs.existsSync(target)) {
+      return res.json({ ok: true, type, logDir: paths.logDir, lines: [] });
+    }
+    const content = fs.readFileSync(target, 'utf-8');
+    const allLines = content.split(/\r?\n/).filter(Boolean);
+    res.json({
+      ok: true,
+      type,
+      logDir: paths.logDir,
+      lines: allLines.slice(-limit),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+}
+
 module.exports = {
   startRecording,
+  resumeRecording,
   stopRecording,
   listRecordings,
+  mergeRecordings,
   deleteRecording,
   getLiveFrame,
   getLiveControls,
   performLiveAction,
+  getRecentLogs,
 };

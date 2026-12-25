@@ -1,0 +1,23 @@
+.git
+.gitignore
+release/
+installer/
+*.exe
+*.ico
+*.zip
+*.log
+TrayApp.cs
+scripts/
+node_modules/
+Record Bot/node_modules/
+Record Bot/backend/node_modules/
+Record Bot/backend/chrome/
+Record Bot/backend/ffmpeg/
+Record Bot/backend/bot_profile/
+Record Bot/backend/recordings/
+Record Bot/backend/logs/
+Record Bot/backend/settings.json
+Record Bot/backend/subjects.json
+Record Bot/backend/timetable.json
+Record Bot/backend/webhook_events.json
+Record Bot/dist/

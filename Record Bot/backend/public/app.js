@@ -179,22 +179,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const liveBadgeStatus = document.getElementById('live-badge-status');
         const liveSessionStatus = document.getElementById('live-session-status');
+        const statusText = String(data.activeRecording.status || '');
+        const isSavedInMeeting =
+          data.activeRecording.isRecording === false && /saved|still in meeting/i.test(statusText);
+        const isWaitingHost = /waiting for host|asking to join/i.test(statusText);
+        const isRetry = /rejoin|retry|fail|attempt/i.test(statusText);
 
-        if (data.activeRecording.status) {
-          const isWaitingHost = /waiting for host|asking to join/i.test(data.activeRecording.status);
-          const isRetry = /rejoin|retry|fail|attempt/i.test(data.activeRecording.status);
-
-          if (liveBadgeStatus) {
-            if (isWaitingHost) {
-              liveBadgeStatus.textContent = 'WAITING FOR HOST TO LET YOU IN';
-            } else if (isRetry) {
-              liveBadgeStatus.textContent = data.activeRecording.status.toUpperCase();
-            } else {
-              liveBadgeStatus.textContent = 'RECORDING LIVE';
-            }
+        if (liveBadgeStatus) {
+          if (isSavedInMeeting) {
+            liveBadgeStatus.textContent = 'SAVED · IN MEETING';
+          } else if (isWaitingHost) {
+            liveBadgeStatus.textContent = 'WAITING FOR HOST TO LET YOU IN';
+          } else if (isRetry) {
+            liveBadgeStatus.textContent = statusText.toUpperCase();
+          } else if (data.activeRecording.isRecording === false) {
+            liveBadgeStatus.textContent = statusText ? statusText.toUpperCase() : 'IN MEETING';
+          } else {
+            liveBadgeStatus.textContent = 'RECORDING LIVE';
           }
-          if (liveSessionStatus) {
-            liveSessionStatus.textContent = data.activeRecording.status;
+        }
+
+        if (liveSessionStatus) {
+          if (statusText) {
+            liveSessionStatus.textContent = statusText;
             liveSessionStatus.style.display = 'inline-block';
             if (isWaitingHost) {
               liveSessionStatus.className = 'live-status-tag waiting-host';
@@ -203,10 +210,51 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
               liveSessionStatus.className = 'live-status-tag';
             }
+          } else {
+            liveSessionStatus.style.display = 'none';
           }
-        } else {
-          if (liveBadgeStatus) liveBadgeStatus.textContent = 'RECORDING LIVE';
-          if (liveSessionStatus) liveSessionStatus.style.display = 'none';
+        }
+
+        let btnResumeLiveRec = document.getElementById('btn-resume-live-rec');
+        if (isSavedInMeeting && btnStopLiveRec && !btnResumeLiveRec) {
+          btnResumeLiveRec = document.createElement('button');
+          btnResumeLiveRec.id = 'btn-resume-live-rec';
+          btnResumeLiveRec.type = 'button';
+          btnResumeLiveRec.className = 'btn-primary';
+          btnResumeLiveRec.style.marginRight = '8px';
+          btnResumeLiveRec.textContent = 'Start New Recording';
+          btnResumeLiveRec.addEventListener('click', async () => {
+            btnResumeLiveRec.disabled = true;
+            btnResumeLiveRec.textContent = 'Starting...';
+            try {
+              const res = await fetch('/api/record/resume', { method: 'POST' });
+              const resData = await res.json();
+              if (!res.ok || resData.ok === false) {
+                showToast(resData.error || 'Could not start new recording', 'error');
+              } else {
+                showToast(resData.status || 'New recording started!');
+              }
+              await fetchStatus();
+            } catch {
+              showToast('Failed to start new recording', 'error');
+            } finally {
+              if (btnResumeLiveRec) {
+                btnResumeLiveRec.disabled = false;
+                btnResumeLiveRec.textContent = 'Start New Recording';
+              }
+            }
+          });
+          btnStopLiveRec.parentNode?.insertBefore(btnResumeLiveRec, btnStopLiveRec);
+        }
+        if (btnResumeLiveRec) {
+          btnResumeLiveRec.style.display = isSavedInMeeting ? 'inline-flex' : 'none';
+        }
+
+        if (btnStopLiveRec && !btnStopLiveRec.disabled) {
+          btnStopLiveRec.dataset.mode = isSavedInMeeting ? 'leave' : 'stop';
+          btnStopLiveRec.innerHTML = isSavedInMeeting
+            ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Leave Meeting`
+            : `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg> Stop & Save`;
         }
       } else {
         liveRecordingBanner.style.display = 'none';
@@ -228,22 +276,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Stop live recording button
   btnStopLiveRec.addEventListener('click', async () => {
+    const isLeaveOnly = btnStopLiveRec.dataset.mode === 'leave';
+    const leaveMeeting = isLeaveOnly
+      ? true
+      : window.confirm(
+          'Stop recording and save now?\n\n' +
+          'OK = Stop, save & LEAVE the meeting\n' +
+          'Cancel = Stop & save, but STAY in the meeting'
+        );
     btnStopLiveRec.disabled = true;
-    btnStopLiveRec.textContent = 'Finalizing...';
+    btnStopLiveRec.textContent = isLeaveOnly ? 'Leaving...' : 'Finalizing...';
     try {
-      const res = await fetch('/api/record/stop', { method: 'POST' });
+      const res = await fetch('/api/record/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leaveMeeting }),
+      });
       const data = await res.json();
-      showToast('Recording finalized and saved!');
-      fetchStatus();
-      fetchRecordings();
+      if (!res.ok || data.ok === false) {
+        showToast(data.message || data.error || 'Could not stop recording', 'error');
+        return;
+      }
+      showToast(
+        isLeaveOnly
+          ? 'Left the meeting!'
+          : leaveMeeting
+            ? 'Recording saved and left the meeting!'
+            : 'Recording saved! You are still inside the meeting.'
+      );
+      await fetchStatus();
+      await fetchRecordings();
     } catch (e) {
       showToast('Error stopping recording', 'error');
     } finally {
       btnStopLiveRec.disabled = false;
-      btnStopLiveRec.innerHTML = `
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-        Stop & Save
-      `;
+      await fetchStatus();
     }
   });
 
@@ -618,7 +685,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <p>Pick a class from your catalog and set its timing in seconds with zero clutter.</p>
           <button class="btn-primary" onclick="openScheduleModal('${currentDayFilter !== 'all' ? currentDayFilter : ''}')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            + Schedule Class ${currentDayFilter !== 'all' ? 'for ' + dayLabel : ''}
+            Schedule Class ${currentDayFilter !== 'all' ? 'for ' + dayLabel : ''}
           </button>
         </div>
       `;
@@ -1688,15 +1755,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Launch Chrome to log in
+  // Launch default/Chromium browser to log in
   btnLoginGoogle?.addEventListener('click', async () => {
-    showToast('Launching Google Sign-In window in Chrome...', 'success');
+    showToast('Opening Google Sign-In window...', 'success');
     try {
       const res = await fetch('/api/account/login', { method: 'POST' });
-      const data = await res.json();
-      showToast(data.message || 'Login window opened. Please complete sign in.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        showToast(data.error || `Login failed (HTTP ${res.status})`, 'error');
+        return;
+      }
+      showToast(data.message || 'Login window opened. Please complete sign in.', 'success');
     } catch (e) {
-      showToast('Could not open login window', 'error');
+      showToast('Cannot reach MeetRecord Pro server on localhost:3000. Make sure MeetRecord Pro is running.', 'error');
     }
   });
 
@@ -1951,4 +2022,35 @@ document.addEventListener('DOMContentLoaded', () => {
       btnToggleStartup.disabled = false;
     }
   });
+
+  // First-time sign-in prompt: wait 5 seconds after opening the dashboard;
+  // if no Google account is connected yet, offer to launch Chrome sign-in.
+  setTimeout(async () => {
+    try {
+      if (sessionStorage.getItem('mrp_signin_prompted')) return;
+      const res = await fetch('/api/account', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.connected) return;
+
+      sessionStorage.setItem('mrp_signin_prompted', '1');
+      const shouldLogin = window.confirm(
+        'Welcome to MeetRecord Pro!\n\n' +
+        'No Google account is connected yet. Would you like to sign in now so the bot can automatically join your meetings?'
+      );
+      if (!shouldLogin) return;
+
+      const loginRes = await fetch('/api/account/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'bot_profile' }),
+      });
+      const loginData = await loginRes.json();
+      if (loginRes.ok && loginData.ok !== false) {
+        showToast(loginData.message || 'Sign-in browser opened. Sign in, then close that window.');
+      } else {
+        showToast(loginData.error || 'Could not open sign-in window.', 'error');
+      }
+    } catch {}
+  }, 5000);
 });

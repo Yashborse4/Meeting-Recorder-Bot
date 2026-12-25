@@ -22,7 +22,60 @@ const GOOGLE_SIGNIN_URL = 'https://accounts.google.com/signin';
  * @returns {Array<{ id: string, name: string, profileDir: string, exeCandidates: string[] }>}
  */
 function getSystemBrowserDefinitions() {
-  const localAppData = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || os.homedir(), 'AppData', 'Local');
+  const home = os.homedir();
+
+  if (process.platform === 'darwin') {
+    const appSupport = path.join(home, 'Library', 'Application Support');
+    return [
+      {
+        id: 'chrome',
+        name: 'Google Chrome',
+        profileDir: path.join(appSupport, 'Google', 'Chrome', 'Default'),
+        exeCandidates: [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          path.join(home, 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+        ],
+      },
+      {
+        id: 'brave',
+        name: 'Brave',
+        profileDir: path.join(appSupport, 'BraveSoftware', 'Brave-Browser', 'Default'),
+        exeCandidates: ['/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'],
+      },
+      {
+        id: 'edge',
+        name: 'Microsoft Edge',
+        profileDir: path.join(appSupport, 'Microsoft Edge', 'Default'),
+        exeCandidates: ['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
+      },
+    ];
+  }
+
+  if (process.platform === 'linux') {
+    const xdgConfig = process.env.XDG_CONFIG_HOME || path.join(home, '.config');
+    return [
+      {
+        id: 'chrome',
+        name: 'Google Chrome',
+        profileDir: path.join(xdgConfig, 'google-chrome', 'Default'),
+        exeCandidates: ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'],
+      },
+      {
+        id: 'brave',
+        name: 'Brave',
+        profileDir: path.join(xdgConfig, 'BraveSoftware', 'Brave-Browser', 'Default'),
+        exeCandidates: ['/usr/bin/brave-browser'],
+      },
+      {
+        id: 'edge',
+        name: 'Microsoft Edge',
+        profileDir: path.join(xdgConfig, 'microsoft-edge', 'Default'),
+        exeCandidates: ['/usr/bin/microsoft-edge'],
+      },
+    ];
+  }
+
+  const localAppData = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || home, 'AppData', 'Local');
   const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
   const programFilesX86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
 
@@ -79,12 +132,24 @@ function getOrderedSystemBrowsers() {
  * Detects the standard system Google Chrome User Data Default profile path
  */
 function getSystemChromeDir() {
-  const localAppData = process.env.LOCALAPPDATA;
-  const userProfile = process.env.USERPROFILE || os.homedir();
-  const candidates = [
-    localAppData ? path.join(localAppData, 'Google', 'Chrome', 'User Data', 'Default') : null,
-    userProfile ? path.join(userProfile, 'AppData', 'Local', 'Google', 'Chrome', 'User Data', 'Default') : null,
-  ].filter(Boolean);
+  const home = os.homedir();
+  let candidates;
+  if (process.platform === 'darwin') {
+    candidates = [path.join(home, 'Library', 'Application Support', 'Google', 'Chrome', 'Default')];
+  } else if (process.platform === 'linux') {
+    const xdgConfig = process.env.XDG_CONFIG_HOME || path.join(home, '.config');
+    candidates = [
+      path.join(xdgConfig, 'google-chrome', 'Default'),
+      path.join(xdgConfig, 'chromium', 'Default'),
+    ];
+  } else {
+    const localAppData = process.env.LOCALAPPDATA;
+    const userProfile = process.env.USERPROFILE || home;
+    candidates = [
+      localAppData ? path.join(localAppData, 'Google', 'Chrome', 'User Data', 'Default') : null,
+      userProfile ? path.join(userProfile, 'AppData', 'Local', 'Google', 'Chrome', 'User Data', 'Default') : null,
+    ].filter(Boolean);
+  }
 
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
